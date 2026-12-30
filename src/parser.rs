@@ -268,8 +268,8 @@ impl Database {
                             "maximal block nesting depth of {} exceeded",
                             config.max_block_nesting
                         ),
-                        path: PathBuf::from(&*self.included_files[0]),
-                        span: (line, column),
+                        path: PathBuf::from(&*self.included_files[file_id]),
+                        position: (line, column),
                     });
                 }
                 let mut statements = Vec::new();
@@ -474,7 +474,7 @@ mod tests {
             error,
             ParsingError::Recursion {
                 path: PathBuf::from("main.mm"),
-                span: (1, 4),
+                position: (1, 4),
                 message: String::from("maximal block nesting depth of 1 exceeded")
             }
         );

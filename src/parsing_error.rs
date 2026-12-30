@@ -37,8 +37,8 @@ pub enum ParsingError {
         message: String,
         /// The file in which the error occurred.
         path: PathBuf,
-        /// Byte range of the code raising the error.
-        span: (usize, usize),
+        /// The line and column at which the error occurred.
+        position: (usize, usize),
     },
     /// The input is not a syntactically valid Metamath database.
     Syntax {
@@ -59,17 +59,14 @@ impl fmt::Display for ParsingError {
                 message,
                 path,
                 position,
+            }
+            | Self::Recursion {
+                message,
+                path,
+                position,
             } => {
                 let (line, column) = position;
                 write!(f, "{}:{line}:{column}: {message}", path.display())
-            }
-            Self::Recursion {
-                message,
-                path,
-                span,
-            } => {
-                let (start, end) = span;
-                write!(f, "{}:{start}:{end}: {message}", path.display())
             }
         }
     }
@@ -103,12 +100,12 @@ impl PartialEq for ParsingError {
                 ParsingError::Recursion {
                     message: message_one,
                     path: path_one,
-                    span: position_one,
+                    position: position_one,
                 },
                 ParsingError::Recursion {
                     message: message_two,
                     path: path_two,
-                    span: position_two,
+                    position: position_two,
                 },
             ) => {
                 (message_one == message_two)

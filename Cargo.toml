@@ -1,6 +1,6 @@
 [package]
 name = "metamath-pest-parser"
-version = "0.0.5"
+version = "0.0.6"
 edition = "2024"
 rust-version = "1.100.1"
 description = "Pest parser for the Metamath language"
@@ -44,12 +44,14 @@ print_stderr = "deny"
 print_stdout = "deny"
 module_name_repetitions = "deny"
 error_impl_error = "deny"
+expect_used = "deny"
 
 [lints.rustdoc]
 private_doc_tests = "deny"
 unescaped_backticks = "deny"
 
 [dev-dependencies]
+anyhow = "1.0.105"
 pest-test = "0.1.7"
 pest-test-gen = "0.1.7"
 tempfile = "3.27.0"
