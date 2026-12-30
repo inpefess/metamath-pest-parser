@@ -14,16 +14,18 @@
 
 //! Counts the outermost scope statements of a Metamath database.
 use metamath_pest_parser::parser::parse;
-use std::env;
-use std::fs;
+use std::{env, fs};
 use tracing::{error, info};
 use tracing_subscriber::fmt;
 
 /// Parses the database specified on the command line and prints the number of /// its outermost scope statements to standard output.
 fn main() {
     fmt::init();
-    let path = env::args_os().nth(1).unwrap();
-    let input = fs::read_to_string(path).unwrap();
+    let path = env::args_os()
+        .nth(1)
+        .expect("pass a path to a Metamath database as a first argument");
+    let input =
+        fs::read_to_string(&path).unwrap_or_else(|_| panic!("cannot read {}", path.display()));
     match parse(&input) {
         Ok(mut database) => match database.preprocess() {
             Ok(()) => {
