@@ -15,12 +15,14 @@
 //! Parsing and preprocessing of Metamath databases.
 
 use crate::ast::{Database, OutermostScopeStatement, Proof, Spanned, Statement};
-use crate::error::Error;
 use crate::grammar::{MetamathParser, Rule};
+use crate::parsing_error::ParsingError;
 use indexmap::IndexSet;
 use pest::Parser as _;
 use pest::iterators::Pair;
+use std::collections::VecDeque;
 use std::fs;
+use std::mem::take;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -29,21 +31,35 @@ struct ParsingConfig {
     /// Maximum nesting depth of `${ ... $}` blocks blocks allowed during
     /// parsing.
     max_block_nesting: usize,
-    /// Maximum depth of `$[ file $]` inclusion chains allowed during
-    /// preprocessing.
-    max_inclusion_depth: usize,
 }
 
 impl Default for ParsingConfig {
     fn default() -> Self {
         ParsingConfig {
-            max_inclusion_depth: 100,
             max_block_nesting: 1000,
         }
     }
 }
 
 impl Database {
+    /// Gets statements of a parsed contents of the specified file starting
+    /// with current database state of identifiers and included files.
+    fn get_included_statements(
+        &mut self,
+        include_path: &Path,
+        config: &ParsingConfig,
+    ) -> Result<Vec<Spanned<OutermostScopeStatement>>, ParsingError> {
+        let mut included_database = Database {
+            identifiers: take(&mut self.identifiers),
+            included_files: take(&mut self.included_files),
+            statements: vec![],
+        };
+        included_database.parse_file(include_path, config)?;
+        self.identifiers = included_database.identifiers;
+        self.included_files = included_database.included_files;
+        Ok(included_database.statements)
+    }
+
     /// Finds an existing `identifier` or adds a new one, returning its index.
     pub(crate) fn get_or_create_identifier_index(&mut self, identifier: &str) -> usize {
         if let Some(index) = self.identifiers.get_index_of(identifier) {
@@ -53,58 +69,30 @@ impl Database {
         self.identifiers.len() - 1
     }
 
-    /// Appends the parsed and preprocessed contents of the file specified by
-    /// `include_path` to the database. Works recursively and relies on depth
-    /// control in `Database::include_files`.
-    fn include_file(
-        &mut self,
-        include_path: &Path,
-        inclusion_depth: usize,
-        config: &ParsingConfig,
-    ) -> Result<(), Error> {
-        let statements = self.statements.clone();
-        self.statements = vec![];
-        self.parse_file(include_path, config)?;
-        self.include_files(inclusion_depth + 1, config)?;
-        self.statements.splice(0..0, statements);
-        Ok(())
-    }
-
     /// Replaces file inclusion commands `$[ filename $]` with the contents of
-    /// the corresponding files. Works recursively, with `inclusion_depth`
-    /// controlling the recursion depth.
-    fn include_files(
-        &mut self,
-        inclusion_depth: usize,
-        config: &ParsingConfig,
-    ) -> Result<(), Error> {
-        let original_statements = self.statements.clone();
-        self.statements = vec![];
-        for statement in original_statements {
+    /// the corresponding files.
+    fn include_files(&mut self, config: &ParsingConfig) -> Result<(), ParsingError> {
+        let mut new_statements = vec![];
+        let mut old_statements =
+            <VecDeque<Spanned<OutermostScopeStatement>>>::from(take(&mut self.statements));
+        while let Some(statement) = old_statements.pop_front() {
             if let Spanned {
                 node: OutermostScopeStatement::IncludeStatement(filename),
                 ..
             } = statement
             {
-                if inclusion_depth > config.max_inclusion_depth {
-                    return Err(Error::Recursion {
-                        message: format!(
-                            "maximal include depth of {} exceeded",
-                            config.max_inclusion_depth
-                        ),
-                        path: (*self.included_files[statement.file_id]).to_path_buf(),
-                        span: (statement.span.start, statement.span.end),
-                    });
-                }
-                self.include_file(
+                let included_statements = self.get_included_statements(
                     &PathBuf::from(&*self.identifiers[filename]),
-                    inclusion_depth,
                     config,
                 )?;
+                for included_statement in included_statements.into_iter().rev() {
+                    old_statements.push_front(included_statement);
+                }
             } else {
-                self.statements.push(statement);
+                new_statements.push(statement);
             }
         }
+        self.statements = new_statements;
         Ok(())
     }
 
@@ -123,12 +111,17 @@ impl Database {
     ///
     /// # Errors
     ///
-    /// Returns a [`Error::Syntax`] if `input` is not a syntactically
+    /// Returns a [`ParsingError::Syntax`] if `input` is not a syntactically
     /// valid Metamath database.
-    fn parse(&mut self, input: &str, file_id: usize, config: &ParsingConfig) -> Result<(), Error> {
+    fn parse(
+        &mut self,
+        input: &str,
+        file_id: usize,
+        config: &ParsingConfig,
+    ) -> Result<(), ParsingError> {
         for pair in MetamathParser::parse(Rule::database, input)
             .map_err(|error| {
-                Error::from_pest_error(&error, (*self.included_files[file_id]).to_path_buf())
+                ParsingError::from_pest_error(&error, (*self.included_files[file_id]).to_path_buf())
             })?
             .flat_map(Pair::into_inner)
             .filter(|statement| statement.as_rule() != Rule::EOI)
@@ -159,14 +152,14 @@ impl Database {
     ///
     /// # Errors
     ///
-    /// Returns a [`Error::Io`] if the file cannot be read, and a
-    /// [`Error::Syntax`] if its content is not a syntactically valid
+    /// Returns a [`ParsingError::Io`] if the file cannot be read, and a
+    /// [`ParsingError::Syntax`] if its content is not a syntactically valid
     /// Metamath database.
-    fn parse_file(&mut self, path: &Path, config: &ParsingConfig) -> Result<(), Error> {
+    fn parse_file(&mut self, path: &Path, config: &ParsingConfig) -> Result<(), ParsingError> {
         if self.included_files.contains(path) {
             return Ok(());
         }
-        let input = fs::read_to_string(path).map_err(|source| Error::Io {
+        let input = fs::read_to_string(path).map_err(|source| ParsingError::Io {
             path: path.into(),
             source,
         })?;
@@ -220,7 +213,7 @@ impl Database {
         statement_pair: Pair<'_, Rule>,
         config: &ParsingConfig,
         file_id: usize,
-    ) -> Result<OutermostScopeStatement, Error> {
+    ) -> Result<OutermostScopeStatement, ParsingError> {
         match statement_pair.as_rule() {
             Rule::include_statement => Ok(OutermostScopeStatement::IncludeStatement(
                 self.get_or_create_identifier_index(
@@ -265,12 +258,12 @@ impl Database {
         block_nesting_depth: usize,
         config: &ParsingConfig,
         file_id: usize,
-    ) -> Result<Statement, Error> {
+    ) -> Result<Statement, ParsingError> {
         match pair.as_rule() {
             Rule::block => {
                 if block_nesting_depth >= config.max_block_nesting {
                     let (line, column) = pair.as_span().start_pos().line_col();
-                    return Err(Error::Recursion {
+                    return Err(ParsingError::Recursion {
                         message: format!(
                             "maximal block nesting depth of {} exceeded",
                             config.max_block_nesting
@@ -317,11 +310,11 @@ impl Database {
     ///
     /// # Errors
     ///
-    /// Returns a [`Error::Io`] if a file cannot be read, and a
-    /// [`Error::Syntax`] if its content is not a syntactically valid
+    /// Returns a [`ParsingError::Io`] if a file cannot be read, and a
+    /// [`ParsingError::Syntax`] if its content is not a syntactically valid
     /// Metamath database.
-    pub fn preprocess(&mut self) -> Result<(), Error> {
-        self.include_files(0, &ParsingConfig::default())?;
+    pub fn preprocess(&mut self) -> Result<(), ParsingError> {
+        self.include_files(&ParsingConfig::default())?;
         Ok(())
     }
 }
@@ -344,7 +337,7 @@ impl Default for Database {
 ///
 /// # Errors
 ///
-/// Returns a [`Error::Syntax`] if `input` is not a syntactically
+/// Returns a [`ParsingError::Syntax`] if `input` is not a syntactically
 /// valid Metamath database.
 ///
 /// # Examples
@@ -361,7 +354,7 @@ impl Default for Database {
 ///    OutermostScopeStatement::IncludeStatement(0)
 /// );
 /// ```
-pub fn parse(input: &str) -> Result<Database, Error> {
+pub fn parse(input: &str) -> Result<Database, ParsingError> {
     let mut database = Database::default();
     database.parse(input, 0, &ParsingConfig::default())?;
     Ok(database)
@@ -394,7 +387,7 @@ mod tests {
             .write_all(&"$c $.".to_owned().into_bytes())
             .unwrap();
         let error = database.preprocess().unwrap_err();
-        assert!(matches!(error, Error::Syntax { .. }));
+        assert!(matches!(error, ParsingError::Syntax { .. }));
     }
 
     #[test]
@@ -427,7 +420,7 @@ mod tests {
         let error = database
             .parse_file(nonexistent_path, &ParsingConfig::default())
             .unwrap_err();
-        assert!(matches!(&error, Error::Io { .. }));
+        assert!(matches!(&error, ParsingError::Io { .. }));
     }
 
     #[test]
@@ -435,7 +428,7 @@ mod tests {
         let error = parse("$c a").unwrap_err();
         assert!(matches!(
             &error,
-            Error::Syntax {
+            ParsingError::Syntax {
                 position: (1, 1),
                 ..
             }
@@ -466,33 +459,6 @@ mod tests {
     }
 
     #[test]
-    fn too_long_including_chain() {
-        let mut included_file = NamedTempFile::new().unwrap();
-        included_file
-            .write_all(&"$[ filename $]".to_owned().into_bytes())
-            .unwrap();
-        let mut database = Database::default();
-        let error = database
-            .include_file(
-                included_file.path(),
-                1,
-                &ParsingConfig {
-                    max_block_nesting: 1,
-                    max_inclusion_depth: 1,
-                },
-            )
-            .unwrap_err();
-        assert_eq!(
-            error,
-            Error::Recursion {
-                path: included_file.path().to_path_buf(),
-                span: (0, 14),
-                message: String::from("maximal include depth of 1 exceeded")
-            }
-        );
-    }
-
-    #[test]
     fn too_deeply_nested_blocks() {
         let mut database = Database::default();
         let error = database
@@ -501,10 +467,17 @@ mod tests {
                 0,
                 &ParsingConfig {
                     max_block_nesting: 1,
-                    max_inclusion_depth: 1,
                 },
             )
             .unwrap_err();
+        assert_eq!(
+            error,
+            ParsingError::Recursion {
+                path: PathBuf::from("main.mm"),
+                span: (1, 4),
+                message: String::from("maximal block nesting depth of 1 exceeded")
+            }
+        );
         assert_eq!(
             error.to_string(),
             "main.mm:1:4: maximal block nesting depth of 1 exceeded"
