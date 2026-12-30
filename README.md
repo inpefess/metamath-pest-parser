@@ -48,3 +48,13 @@ two seconds) comes with a cost. If you need a Metamath parser as a
 part of another Rust project, reusing `metamath-knife`'s codebase
 would not be particularly straightforward. But you could give
 `metamath-pest-parser` a try.
+
+# How to contribute
+
+To report a bug, request a feature or ask for help, open an
+[issue](https://codeberg.org/inpefess/metamath-pest-parser/issues).
+
+If you want to contribute code, be sure to review the [Contribution
+Guidelines](CONTRIBUTING.md). This project adheres to Contributor
+Covenant [Code of Conduct](CODE_OF_CONDUCT.md). By participating, you
+are expected to uphold this code.

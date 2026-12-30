@@ -1,6 +1,6 @@
 [package]
 name = "metamath-pest-parser"
-version = "0.0.4"
+version = "0.0.5"
 edition = "2024"
 rust-version = "1.100.1"
 description = "Pest parser for the Metamath language"
@@ -13,6 +13,14 @@ categories = ["parser-implementations", "mathematics"]
 indexmap = "2.15.0"
 pest = "2.9.7"
 pest_derive = "2.9.7"
+
+[lints.rust]
+warnings = "deny"
+deprecated_safe_2024 = "deny"
+keyword_idents = "deny"
+let_underscore = "deny"
+unused = "deny"
+missing_docs = "deny"
 
 [lints.clippy]
 all = { level = "deny", priority = -1 }

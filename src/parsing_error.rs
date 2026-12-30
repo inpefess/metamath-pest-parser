@@ -121,6 +121,7 @@ impl PartialEq for ParsingError {
 }
 
 impl ParsingError {
+    /// Constructs `ParsingError::Syntax` from `PestError`.
     #[must_use = "alternative constructor"]
     pub fn from_pest_error(error: &PestError<Rule>, path: PathBuf) -> ParsingError {
         let (line, column) = match &error.line_col {
