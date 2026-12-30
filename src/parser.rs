@@ -21,6 +21,7 @@ use indexmap::IndexSet;
 use pest::Parser as _;
 use pest::iterators::Pair;
 use std::fs;
+use std::mem::take;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -62,11 +63,16 @@ impl Database {
         inclusion_depth: usize,
         config: &ParsingConfig,
     ) -> Result<(), Error> {
-        let statements = self.statements.clone();
-        self.statements = vec![];
-        self.parse_file(include_path, config)?;
-        self.include_files(inclusion_depth + 1, config)?;
-        self.statements.splice(0..0, statements);
+        let mut included_database = Database {
+            identifiers: take(&mut self.identifiers),
+            included_files: take(&mut self.included_files),
+            statements: vec![],
+        };
+        included_database.parse_file(include_path, config)?;
+        included_database.include_files(inclusion_depth + 1, config)?;
+        self.identifiers = included_database.identifiers;
+        self.included_files = included_database.included_files;
+        self.statements.append(&mut included_database.statements);
         Ok(())
     }
 
