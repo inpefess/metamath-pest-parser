@@ -19,7 +19,6 @@ use crate::error::ParsingError;
 use crate::grammar::{MetamathParser, Rule};
 use indexmap::IndexSet;
 use pest::Parser as _;
-use pest::error::{Error as PestError, LineColLocation};
 use pest::iterators::Pair;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -133,7 +132,9 @@ impl Database {
         config: &ParsingConfig,
     ) -> Result<(), ParsingError> {
         for pair in MetamathParser::parse(Rule::database, input)
-            .map_err(|error| syntax_error(&error, (*self.included_files[file_id]).to_path_buf()))?
+            .map_err(|error| {
+                ParsingError::from_pest_error(&error, (*self.included_files[file_id]).to_path_buf())
+            })?
             .flat_map(Pair::into_inner)
             .filter(|statement| statement.as_rule() != Rule::EOI)
         {
@@ -371,23 +372,9 @@ pub fn parse(input: &str) -> Result<Database, ParsingError> {
     Ok(database)
 }
 
-/// Converts a pest error into a [`ParsingError`].
-fn syntax_error(error: &PestError<Rule>, path: PathBuf) -> ParsingError {
-    let (line, column) = match &error.line_col {
-        LineColLocation::Pos(position) => *position,
-        LineColLocation::Span(start, _) => *start,
-    };
-    ParsingError::Syntax {
-        path,
-        message: error.to_string(),
-        position: (line, column),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pest::error::ErrorVariant;
     use std::io::Write as _;
     use tempfile::NamedTempFile;
 
@@ -451,26 +438,6 @@ mod tests {
     #[test]
     fn parse_syntax_error() {
         let error = parse("$c a").unwrap_err();
-        assert!(matches!(
-            &error,
-            ParsingError::Syntax {
-                position: (1, 1),
-                ..
-            }
-        ));
-    }
-
-    #[test]
-    fn syntax_error_from_span() {
-        let input = "$c x $.";
-        let span = pest::Span::new(input, 0, 3).unwrap();
-        let error = PestError::new_from_span(
-            ErrorVariant::CustomError {
-                message: "test error".to_owned(),
-            },
-            span,
-        );
-        let error = syntax_error(&error, PathBuf::from("main.mm"));
         assert!(matches!(
             &error,
             ParsingError::Syntax {

@@ -14,6 +14,8 @@
 
 //! Error types for parsing and preprocessing Metamath databases.
 
+use crate::grammar::Rule;
+use pest::error::{Error as PestError, LineColLocation};
 use std::error::Error;
 use std::fmt;
 use std::io;
@@ -89,9 +91,25 @@ impl PartialEq for ParsingError {
     }
 }
 
+impl ParsingError {
+    #[must_use = "alternative constructor"]
+    pub fn from_pest_error(error: &PestError<Rule>, path: PathBuf) -> ParsingError {
+        let (line, column) = match &error.line_col {
+            LineColLocation::Pos(position) => *position,
+            LineColLocation::Span(start, _) => *start,
+        };
+        ParsingError::Syntax {
+            path,
+            message: error.to_string(),
+            position: (line, column),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pest::error::ErrorVariant;
 
     #[test]
     fn io_error_source() {
@@ -160,5 +178,25 @@ mod tests {
                 source: io::Error::other("test")
             }
         );
+    }
+
+    #[test]
+    fn syntax_error_from_span() {
+        let input = "$c x $.";
+        let span = pest::Span::new(input, 0, 3).unwrap();
+        let error = PestError::new_from_span(
+            ErrorVariant::CustomError {
+                message: "test error".to_owned(),
+            },
+            span,
+        );
+        let error = ParsingError::from_pest_error(&error, PathBuf::from("main.mm"));
+        assert!(matches!(
+            &error,
+            ParsingError::Syntax {
+                position: (1, 1),
+                ..
+            }
+        ));
     }
 }
