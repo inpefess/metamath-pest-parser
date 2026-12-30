@@ -34,6 +34,7 @@ str_to_string = "deny"
 unneeded_field_pattern = "deny"
 print_stderr = "deny"
 print_stdout = "deny"
+module_name_repetitions = "deny"
 
 [lints.rustdoc]
 private_doc_tests = "deny"

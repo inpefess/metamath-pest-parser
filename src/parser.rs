@@ -15,7 +15,7 @@
 //! Parsing and preprocessing of Metamath databases.
 
 use crate::ast::{Database, OutermostScopeStatement, Proof, Spanned, Statement};
-use crate::error::ParsingError;
+use crate::error::Error;
 use crate::grammar::{MetamathParser, Rule};
 use indexmap::IndexSet;
 use pest::Parser as _;
@@ -61,7 +61,7 @@ impl Database {
         include_path: &Path,
         inclusion_depth: usize,
         config: &ParsingConfig,
-    ) -> Result<(), ParsingError> {
+    ) -> Result<(), Error> {
         let statements = self.statements.clone();
         self.statements = vec![];
         self.parse_file(include_path, config)?;
@@ -77,7 +77,7 @@ impl Database {
         &mut self,
         inclusion_depth: usize,
         config: &ParsingConfig,
-    ) -> Result<(), ParsingError> {
+    ) -> Result<(), Error> {
         let original_statements = self.statements.clone();
         self.statements = vec![];
         for statement in original_statements {
@@ -87,7 +87,7 @@ impl Database {
             } = statement
             {
                 if inclusion_depth > config.max_inclusion_depth {
-                    return Err(ParsingError::Recursion {
+                    return Err(Error::Recursion {
                         message: format!(
                             "maximal include depth of {} exceeded",
                             config.max_inclusion_depth
@@ -123,17 +123,12 @@ impl Database {
     ///
     /// # Errors
     ///
-    /// Returns a [`ParsingError::Syntax`] if `input` is not a syntactically
+    /// Returns a [`Error::Syntax`] if `input` is not a syntactically
     /// valid Metamath database.
-    fn parse(
-        &mut self,
-        input: &str,
-        file_id: usize,
-        config: &ParsingConfig,
-    ) -> Result<(), ParsingError> {
+    fn parse(&mut self, input: &str, file_id: usize, config: &ParsingConfig) -> Result<(), Error> {
         for pair in MetamathParser::parse(Rule::database, input)
             .map_err(|error| {
-                ParsingError::from_pest_error(&error, (*self.included_files[file_id]).to_path_buf())
+                Error::from_pest_error(&error, (*self.included_files[file_id]).to_path_buf())
             })?
             .flat_map(Pair::into_inner)
             .filter(|statement| statement.as_rule() != Rule::EOI)
@@ -164,14 +159,14 @@ impl Database {
     ///
     /// # Errors
     ///
-    /// Returns a [`ParsingError::Io`] if the file cannot be read, and a
-    /// [`ParsingError::Syntax`] if its content is not a syntactically valid
+    /// Returns a [`Error::Io`] if the file cannot be read, and a
+    /// [`Error::Syntax`] if its content is not a syntactically valid
     /// Metamath database.
-    fn parse_file(&mut self, path: &Path, config: &ParsingConfig) -> Result<(), ParsingError> {
+    fn parse_file(&mut self, path: &Path, config: &ParsingConfig) -> Result<(), Error> {
         if self.included_files.contains(path) {
             return Ok(());
         }
-        let input = fs::read_to_string(path).map_err(|source| ParsingError::Io {
+        let input = fs::read_to_string(path).map_err(|source| Error::Io {
             path: path.into(),
             source,
         })?;
@@ -225,7 +220,7 @@ impl Database {
         statement_pair: Pair<'_, Rule>,
         config: &ParsingConfig,
         file_id: usize,
-    ) -> Result<OutermostScopeStatement, ParsingError> {
+    ) -> Result<OutermostScopeStatement, Error> {
         match statement_pair.as_rule() {
             Rule::include_statement => Ok(OutermostScopeStatement::IncludeStatement(
                 self.get_or_create_identifier_index(
@@ -270,12 +265,12 @@ impl Database {
         block_nesting_depth: usize,
         config: &ParsingConfig,
         file_id: usize,
-    ) -> Result<Statement, ParsingError> {
+    ) -> Result<Statement, Error> {
         match pair.as_rule() {
             Rule::block => {
                 if block_nesting_depth >= config.max_block_nesting {
                     let (line, column) = pair.as_span().start_pos().line_col();
-                    return Err(ParsingError::Recursion {
+                    return Err(Error::Recursion {
                         message: format!(
                             "maximal block nesting depth of {} exceeded",
                             config.max_block_nesting
@@ -322,10 +317,10 @@ impl Database {
     ///
     /// # Errors
     ///
-    /// Returns a [`ParsingError::Io`] if a file cannot be read, and a
-    /// [`ParsingError::Syntax`] if its content is not a syntactically valid
+    /// Returns a [`Error::Io`] if a file cannot be read, and a
+    /// [`Error::Syntax`] if its content is not a syntactically valid
     /// Metamath database.
-    pub fn preprocess(&mut self) -> Result<(), ParsingError> {
+    pub fn preprocess(&mut self) -> Result<(), Error> {
         self.include_files(0, &ParsingConfig::default())?;
         Ok(())
     }
@@ -349,7 +344,7 @@ impl Default for Database {
 ///
 /// # Errors
 ///
-/// Returns a [`ParsingError::Syntax`] if `input` is not a syntactically
+/// Returns a [`Error::Syntax`] if `input` is not a syntactically
 /// valid Metamath database.
 ///
 /// # Examples
@@ -366,7 +361,7 @@ impl Default for Database {
 ///    OutermostScopeStatement::IncludeStatement(0)
 /// );
 /// ```
-pub fn parse(input: &str) -> Result<Database, ParsingError> {
+pub fn parse(input: &str) -> Result<Database, Error> {
     let mut database = Database::default();
     database.parse(input, 0, &ParsingConfig::default())?;
     Ok(database)
@@ -399,7 +394,7 @@ mod tests {
             .write_all(&"$c $.".to_owned().into_bytes())
             .unwrap();
         let error = database.preprocess().unwrap_err();
-        assert!(matches!(error, ParsingError::Syntax { .. }));
+        assert!(matches!(error, Error::Syntax { .. }));
     }
 
     #[test]
@@ -432,7 +427,7 @@ mod tests {
         let error = database
             .parse_file(nonexistent_path, &ParsingConfig::default())
             .unwrap_err();
-        assert!(matches!(&error, ParsingError::Io { .. }));
+        assert!(matches!(&error, Error::Io { .. }));
     }
 
     #[test]
@@ -440,7 +435,7 @@ mod tests {
         let error = parse("$c a").unwrap_err();
         assert!(matches!(
             &error,
-            ParsingError::Syntax {
+            Error::Syntax {
                 position: (1, 1),
                 ..
             }
@@ -489,7 +484,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             error,
-            ParsingError::Recursion {
+            Error::Recursion {
                 path: included_file.path().to_path_buf(),
                 span: (0, 14),
                 message: String::from("maximal include depth of 1 exceeded")
