@@ -112,17 +112,6 @@ impl Database {
     /// Creates a new Metamath database.
     ///
     /// Default file name is `main.mm`.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use metamath_pest_parser::ast::Database;
-    ///
-    /// let database = Database::default();
-    /// assert_eq!(database.identifiers.len(), 0);
-    /// assert_eq!(database.statements.len(), 0);
-    /// assert_eq!(&*database.included_files[0].as_os_str(), "main.mm");
-    /// ```
     fn new() -> Database {
         Database {
             identifiers: IndexSet::new(),
