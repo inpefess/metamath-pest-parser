@@ -31,6 +31,15 @@ pub enum ParsingError {
         /// The underlying I/O error.
         source: io::Error,
     },
+    /// Recursion depth limits reached.
+    Recursion {
+        /// A human-readable description of the error.
+        message: String,
+        /// The file in which the error occurred.
+        path: PathBuf,
+        /// Byte range of the code raising the error.
+        span: (usize, usize),
+    },
     /// The input is not a syntactically valid Metamath database.
     Syntax {
         /// A human-readable description of the syntax error.
@@ -54,6 +63,14 @@ impl fmt::Display for ParsingError {
                 let (line, column) = position;
                 write!(f, "{}:{line}:{column}: {message}", path.display())
             }
+            Self::Recursion {
+                message,
+                path,
+                span,
+            } => {
+                let (start, end) = span;
+                write!(f, "{}:{start}:{end}: {message}", path.display())
+            }
         }
     }
 }
@@ -62,7 +79,7 @@ impl Error for ParsingError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::Io { source, .. } => Some(source),
-            Self::Syntax { .. } => None,
+            Self::Syntax { .. } | Self::Recursion { .. } => None,
         }
     }
 }
@@ -80,6 +97,18 @@ impl PartialEq for ParsingError {
                     message: message_two,
                     path: path_two,
                     position: position_two,
+                },
+            )
+            | (
+                ParsingError::Recursion {
+                    message: message_one,
+                    path: path_one,
+                    span: position_one,
+                },
+                ParsingError::Recursion {
+                    message: message_two,
+                    path: path_two,
+                    span: position_two,
                 },
             ) => {
                 (message_one == message_two)

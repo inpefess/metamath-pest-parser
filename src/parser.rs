@@ -87,13 +87,13 @@ impl Database {
             } = statement
             {
                 if inclusion_depth > config.max_inclusion_depth {
-                    return Err(ParsingError::Syntax {
+                    return Err(ParsingError::Recursion {
                         message: format!(
                             "maximal include depth of {} exceeded",
                             config.max_inclusion_depth
                         ),
                         path: (*self.included_files[statement.file_id]).to_path_buf(),
-                        position: (statement.span.start, statement.span.end),
+                        span: (statement.span.start, statement.span.end),
                     });
                 }
                 self.include_file(
@@ -275,13 +275,13 @@ impl Database {
             Rule::block => {
                 if block_nesting_depth >= config.max_block_nesting {
                     let (line, column) = pair.as_span().start_pos().line_col();
-                    return Err(ParsingError::Syntax {
+                    return Err(ParsingError::Recursion {
                         message: format!(
                             "maximal block nesting depth of {} exceeded",
                             config.max_block_nesting
                         ),
                         path: PathBuf::from(&*self.included_files[0]),
-                        position: (line, column),
+                        span: (line, column),
                     });
                 }
                 let mut statements = Vec::new();
@@ -489,9 +489,9 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             error,
-            ParsingError::Syntax {
+            ParsingError::Recursion {
                 path: included_file.path().to_path_buf(),
-                position: (0, 14),
+                span: (0, 14),
                 message: String::from("maximal include depth of 1 exceeded")
             }
         );
@@ -511,12 +511,8 @@ mod tests {
             )
             .unwrap_err();
         assert_eq!(
-            error,
-            ParsingError::Syntax {
-                path: PathBuf::from("main.mm"),
-                position: (1, 4),
-                message: String::from("maximal block nesting depth of 1 exceeded")
-            }
+            error.to_string(),
+            "main.mm:1:4: maximal block nesting depth of 1 exceeded"
         );
     }
 }
