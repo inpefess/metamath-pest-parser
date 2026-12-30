@@ -1,0 +1,10 @@
+constant_statement
+=======
+$c a b $.
+=======
+(database
+  (constant_statement
+    (math_symbol: "a")
+    (math_symbol: "b")
+  )
+)

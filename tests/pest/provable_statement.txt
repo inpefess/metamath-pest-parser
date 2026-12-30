@@ -1,0 +1,17 @@
+provable_statement
+=======
+theorem $p is-true Something $= lemma ? $.
+=======
+(database
+  (provable_statement
+    (label: "theorem")
+    (math_symbol: "is-true")
+    (expression
+      (math_symbol: "Something")
+    )
+    (uncompressed_proof
+      (label: "lemma")
+      (unknown_step: "?")
+    )
+  )
+)

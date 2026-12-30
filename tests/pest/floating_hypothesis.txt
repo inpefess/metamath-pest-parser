@@ -1,0 +1,11 @@
+floating_hypothesis
+=======
+label $f typecode variable $.
+=======
+(database
+  (floating_statement
+    (label: "label")
+    (math_symbol: "typecode")
+    (math_symbol: "variable")
+  )
+)

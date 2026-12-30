@@ -1,0 +1,10 @@
+variable_statement
+=======
+$v x y $.
+=======
+(database
+  (variable_statement
+    (math_symbol: "x")
+    (math_symbol: "y")
+  )
+)

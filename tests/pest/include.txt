@@ -1,0 +1,9 @@
+include
+=======
+$[ main.mm $]
+=======
+(database
+  (include_statement
+    (math_symbol: "main.mm")
+  )
+)

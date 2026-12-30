@@ -1,0 +1,10 @@
+comment
+=======
+$(
+
+ comment's closing token must be followed by whitespace
+
+$)
+
+=======
+(database: "$(\n\n comment's closing token must be followed by whitespace\n\n$)\n")

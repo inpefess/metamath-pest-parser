@@ -1,0 +1,46 @@
+[package]
+name = "metamath-pest-parser"
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.100.1"
+description = "Pest parser for the Metamath language"
+repository = "https://codeberg.org/inpefess/metamath-pest-parser"
+license-file = "LICENSE"
+keywords = ["metamath", "pest", "parser"]
+categories = ["parser-implementations", "mathematics"]
+
+[dependencies]
+indexmap = "2.15.0"
+pest = "2.9.7"
+pest_derive = "2.9.7"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+cargo = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+arbitrary_source_item_ordering = "deny"
+ref_patterns = "deny"
+absolute_paths = "deny"
+min_ident_chars = "deny"
+shadow_same = "deny"
+missing_docs_in_private_items = "deny"
+clone_on_ref_ptr = "deny"
+field_scoped_visibility_modifiers = "deny"
+partial_pub_fields = "deny"
+multiple_inherent_impl = "deny"
+unused_trait_names = "deny"
+must_use_without_reason = "deny"
+str_to_string = "deny"
+unneeded_field_pattern = "deny"
+print_stderr = "deny"
+print_stdout = "deny"
+
+[lints.rustdoc]
+broken_intra_doc_links = "deny"
+
+[dev-dependencies]
+pest-test = "0.1.7"
+pest-test-gen = "0.1.7"
+tempfile = "3.27.0"
+tracing = "0.1.45"
+tracing-subscriber = "0.3.24"

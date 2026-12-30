@@ -1,0 +1,20 @@
+compressed_proof
+=======
+theorem $p is-true Something $= ( lemma ) AB ?D $.
+=======
+(database
+  (provable_statement
+    (label: "theorem")
+    (math_symbol: "is-true")
+    (expression
+      (math_symbol: "Something")
+    )
+    (compressed_proof
+      (label_list
+        (label: "lemma")
+      )
+      (compressed_proof_block: "AB")
+      (compressed_proof_block: "?D")
+    )
+  )
+)

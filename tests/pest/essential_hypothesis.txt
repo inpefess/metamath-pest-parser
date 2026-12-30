@@ -1,0 +1,14 @@
+essential_hypothesis
+=======
+label $e typecode math_symbol_1 math_symbol_2 $.
+=======
+(database
+  (essential_statement
+    (label: "label")
+    (math_symbol: "typecode")
+    (expression
+      (math_symbol: "math_symbol_1")
+      (math_symbol: "math_symbol_2")
+    )
+  )
+)

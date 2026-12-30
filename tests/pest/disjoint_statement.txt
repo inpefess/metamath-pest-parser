@@ -1,0 +1,11 @@
+disjoint_statement
+=======
+$d x y z $.
+=======
+(database
+  (disjoint_statement
+    (math_symbol: "x")
+    (math_symbol: "y")
+    (math_symbol: "z")
+  )
+)

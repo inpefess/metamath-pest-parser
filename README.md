@@ -1,0 +1,51 @@
+# Metamath pest parser
+
+A [pest](https://pest.rs/) parser for the
+[Metamath](https://us.metamath.org/) language.
+
+The PEG file `src/metamath.pest` is mostly based on [Appendix
+E](https://us.metamath.org/downloads/metamath.pdf#appendix.E) of the
+Metamath book. Notable differences are:
+
+* explicit whitespace inserted between tokens. In pest, built-in
+  `WHITESPACE` and `COMMENT` rules allow _zero or more_ whitespace
+  characters or comments between tokens, and it cannot be changed to
+  _one or more_
+* no `assert-statement` (grouping `axiom-statement` and
+  `provable-statement`) and `hypothesis-statement` (grouping
+  `floating-statement` and` essential-statement`). However
+  conceptually valuable, they are useless for parsing.
+* explicit rule for `expression` as a possibly empty sequence of math
+  symbols added. The book mentions expressions but not in the EBNF
+* explicit rule for `label-list` as the first part of a compressed
+  proof. The book mentions the same but not in the EBNF
+* question mark denoting incomplete steps in uncompressed proofs is a
+  token, not a discardable terminal symbol
+* no dedicated rules for `variable`, `typecode`, `constant` or
+  `filename` - they are all `math_symbol`
+
+# Other notable design decisions
+
+This parser skips all comments, there is no special treatment for
+typesetting comments `$t` and additional information comments `$j`.
+
+Comments must be followed by whitespace, not bare end-of-file
+(restriction allowed by Metamath language specification).
+
+Path references in file inclusion commands are treated as relative to
+the parser's process working directory (Metamath language
+specification explicitly leaves this unspecified).
+
+# How does this crate compare to metamath-knife
+
+It does not.
+[metamath-knife](https://github.com/metamath/metamath-knife) is much
+more than a parser, it is an amazing and extremely fast Metamath
+verifier and processing tool (e.g. it can also validate typesetting
+comments `$t` and do other things). But ability to process
+[set.mm](https://github.com/metamath/set.mm) in fractions of second
+(for comparison, `metamath-pest-parser` does only parsing in around
+two seconds) comes with a cost. If you need a Metamath parser as a
+part of another Rust project, reusing `metamath-knife`'s codebase
+would not be particularly straightforward. But you could give
+`metamath-pest-parser` a try.

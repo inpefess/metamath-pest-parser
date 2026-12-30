@@ -1,0 +1,84 @@
+// Copyright 2026 Boris Shminke
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+// A grammar for the Metamath language, following the Metamath spec:
+// https://us.metamath.org/metamath/metamath.pdf
+// 
+// Whitespace is matched explicitly rather than through pest's built-in
+// WHITESPACE rule because Metamath requires tokens to be separated by
+// whitespace and comments to be followed by whitespace.
+
+// A database: an outermost scope holding statements, terminated by EOI.
+database = {
+    SOI ~ outermost_scope_statement? ~ (whitespace ~ outermost_scope_statement)* ~ whitespace? ~ EOI
+}
+
+// Statements allowed in the outermost scope.
+outermost_scope_statement = _{
+    include_statement
+  | constant_statement
+  | statement
+}
+
+// Statements.
+include_statement   =  { "$[" ~ whitespace ~ math_symbol ~ whitespace ~ "$]" }
+constant_statement  =  { "$c" ~ (whitespace ~ math_symbol)+ ~ whitespace ~ "$." }
+statement           = _{
+    block
+  | variable_statement
+  | disjoint_statement
+  | floating_statement
+  | essential_statement
+  | axiom_statement
+  | provable_statement
+}
+block               =  { "${" ~ (whitespace ~ statement)* ~ whitespace ~ "$}" }
+variable_statement  =  { "$v" ~ (whitespace ~ math_symbol)+ ~ whitespace ~ "$." }
+disjoint_statement  =  {
+    "$d" ~ whitespace ~ math_symbol ~ (whitespace ~ math_symbol)+ ~ whitespace ~ "$."
+}
+floating_statement  =  {
+    label ~ whitespace ~ "$f" ~ whitespace ~ math_symbol ~ whitespace ~ math_symbol ~ whitespace ~ "$."
+}
+essential_statement =  {
+    label ~ whitespace ~ "$e" ~ whitespace ~ math_symbol ~ expression ~ whitespace ~ "$."
+}
+axiom_statement     =  {
+    label ~ whitespace ~ "$a" ~ whitespace ~ math_symbol ~ expression ~ whitespace ~ "$."
+}
+provable_statement  =  {
+    label ~ whitespace ~ "$p" ~ whitespace ~ math_symbol ~ expression ~ whitespace ~ "$=" ~ whitespace ~ proof ~ whitespace ~ "$."
+}
+
+// Expressions and proofs.
+expression         =  { (whitespace ~ math_symbol)* }
+proof              = _{ uncompressed_proof | compressed_proof }
+uncompressed_proof =  { proof_step ~ (whitespace ~ proof_step)* }
+proof_step         = _{ label | unknown_step }
+compressed_proof   =  { label_list ~ (whitespace ~ compressed_proof_block)+ }
+label_list         =  { "(" ~ (whitespace ~ label)* ~ whitespace ~ ")" }
+
+// Tokens.
+label                  = @{ (ASCII_ALPHANUMERIC | "." | "-" | "_")+ }
+unknown_step           = @{ "?" }
+math_symbol            = @{ (!"$" ~ printable_character)+ }
+compressed_proof_block = @{ (ASCII_ALPHA_UPPER | "?")+ }
+
+// Whitespace and comments.
+whitechar           = _{ " " | "\t" | "\n" | "\r" | "\x0C" }
+comment             = _{
+    "$(" ~ (whitechar+ ~ (!("$)" | whitechar) ~ printable_character)+)* ~ whitechar+ ~ "$)" ~ whitechar
+}
+whitespace          = _{ (whitechar | comment)+ }
+printable_character = _{ '!'..'~' }

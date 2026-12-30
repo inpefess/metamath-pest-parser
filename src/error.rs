@@ -1,0 +1,164 @@
+// Copyright 2026 Boris Shminke
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Error types for parsing and preprocessing Metamath databases.
+
+use std::error::Error;
+use std::fmt;
+use std::io;
+use std::path::PathBuf;
+
+/// An error encountered while parsing or preprocessing a Metamath database.
+#[derive(Debug)]
+pub enum ParsingError {
+    /// A file could not be read.
+    Io {
+        /// The file that could not be accessed.
+        path: PathBuf,
+        /// The underlying I/O error.
+        source: io::Error,
+    },
+    /// The input is not a syntactically valid Metamath database.
+    Syntax {
+        /// A human-readable description of the syntax error.
+        message: String,
+        /// The file the error occurred in.
+        path: PathBuf,
+        /// The line and column of the error.
+        position: (usize, usize),
+    },
+}
+
+impl fmt::Display for ParsingError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Io { path, source } => write!(f, "{}: {source}", path.display()),
+            Self::Syntax {
+                message,
+                path,
+                position,
+            } => {
+                let (line, column) = position;
+                write!(f, "{}:{line}:{column}: {message}", path.display())
+            }
+        }
+    }
+}
+
+impl Error for ParsingError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Io { source, .. } => Some(source),
+            Self::Syntax { .. } => None,
+        }
+    }
+}
+
+impl PartialEq for ParsingError {
+    fn eq(&self, other: &Self) -> bool {
+        match (&self, other) {
+            (
+                ParsingError::Syntax {
+                    message: message_one,
+                    path: path_one,
+                    position: position_one,
+                },
+                ParsingError::Syntax {
+                    message: message_two,
+                    path: path_two,
+                    position: position_two,
+                },
+            ) => {
+                (message_one == message_two)
+                    && (path_one == path_two)
+                    && (position_one == position_two)
+            }
+            _ => false,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn io_error_source() {
+        let error = ParsingError::Io {
+            path: PathBuf::from("missing.mm"),
+            source: io::Error::other("not found"),
+        };
+        assert!(error.source().is_some());
+        assert_eq!(error.to_string(), "missing.mm: not found");
+    }
+
+    #[test]
+    fn syntax_error_display() {
+        let error = ParsingError::Syntax {
+            message: "expected $.".to_owned(),
+            path: PathBuf::from("main.mm"),
+            position: (1, 5),
+        };
+        assert_eq!(error.to_string(), "main.mm:1:5: expected $.");
+        assert!(error.source().is_none());
+    }
+
+    #[test]
+    fn compare_errors_with_different_messages() {
+        assert_ne!(
+            ParsingError::Syntax {
+                message: String::from("one"),
+                path: PathBuf::from("one"),
+                position: (0, 1)
+            },
+            ParsingError::Syntax {
+                message: String::from("two"),
+                path: PathBuf::from("one"),
+                position: (0, 1)
+            }
+        );
+    }
+
+    #[test]
+    fn compare_errors_with_different_paths() {
+        assert_ne!(
+            ParsingError::Syntax {
+                message: String::from("one"),
+                path: PathBuf::from("one"),
+                position: (0, 1)
+            },
+            ParsingError::Syntax {
+                message: String::from("one"),
+                path: PathBuf::from("two"),
+                position: (0, 1)
+            }
+        );
+    }
+
+    #[test]
+    fn compare_errors_of_different_types() {
+        let syntax_error = ParsingError::Syntax {
+            message: String::from("one"),
+            path: PathBuf::from("one"),
+            position: (0, 1),
+        };
+        assert_ne!(
+            syntax_error,
+            ParsingError::Io {
+                path: PathBuf::from("one"),
+                source: io::Error::other("test")
+            }
+        );
+    }
+}
