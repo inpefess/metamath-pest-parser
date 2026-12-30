@@ -20,6 +20,7 @@ use crate::grammar::{MetamathParser, Rule};
 use indexmap::IndexSet;
 use pest::Parser as _;
 use pest::iterators::Pair;
+use std::collections::VecDeque;
 use std::fs;
 use std::mem::take;
 use std::path::{Path, PathBuf};
@@ -30,21 +31,35 @@ struct ParsingConfig {
     /// Maximum nesting depth of `${ ... $}` blocks blocks allowed during
     /// parsing.
     max_block_nesting: usize,
-    /// Maximum depth of `$[ file $]` inclusion chains allowed during
-    /// preprocessing.
-    max_inclusion_depth: usize,
 }
 
 impl Default for ParsingConfig {
     fn default() -> Self {
         ParsingConfig {
-            max_inclusion_depth: 100,
             max_block_nesting: 1000,
         }
     }
 }
 
 impl Database {
+    /// Gets statements of a parsed contents of the specified file starting
+    /// with current database state of identifiers and included files.
+    fn get_included_statements(
+        &mut self,
+        include_path: &Path,
+        config: &ParsingConfig,
+    ) -> Result<Vec<Spanned<OutermostScopeStatement>>, Error> {
+        let mut included_database = Database {
+            identifiers: take(&mut self.identifiers),
+            included_files: take(&mut self.included_files),
+            statements: vec![],
+        };
+        included_database.parse_file(include_path, config)?;
+        self.identifiers = included_database.identifiers;
+        self.included_files = included_database.included_files;
+        Ok(included_database.statements)
+    }
+
     /// Finds an existing `identifier` or adds a new one, returning its index.
     pub(crate) fn get_or_create_identifier_index(&mut self, identifier: &str) -> usize {
         if let Some(index) = self.identifiers.get_index_of(identifier) {
@@ -54,63 +69,30 @@ impl Database {
         self.identifiers.len() - 1
     }
 
-    /// Appends the parsed and preprocessed contents of the file specified by
-    /// `include_path` to the database. Works recursively and relies on depth
-    /// control in `Database::include_files`.
-    fn include_file(
-        &mut self,
-        include_path: &Path,
-        inclusion_depth: usize,
-        config: &ParsingConfig,
-    ) -> Result<(), Error> {
-        let mut included_database = Database {
-            identifiers: take(&mut self.identifiers),
-            included_files: take(&mut self.included_files),
-            statements: vec![],
-        };
-        included_database.parse_file(include_path, config)?;
-        included_database.include_files(inclusion_depth + 1, config)?;
-        self.identifiers = included_database.identifiers;
-        self.included_files = included_database.included_files;
-        self.statements.append(&mut included_database.statements);
-        Ok(())
-    }
-
     /// Replaces file inclusion commands `$[ filename $]` with the contents of
-    /// the corresponding files. Works recursively, with `inclusion_depth`
-    /// controlling the recursion depth.
-    fn include_files(
-        &mut self,
-        inclusion_depth: usize,
-        config: &ParsingConfig,
-    ) -> Result<(), Error> {
-        let original_statements = self.statements.clone();
-        self.statements = vec![];
-        for statement in original_statements {
+    /// the corresponding files.
+    fn include_files(&mut self, config: &ParsingConfig) -> Result<(), Error> {
+        let mut new_statements = vec![];
+        let mut old_statements =
+            <VecDeque<Spanned<OutermostScopeStatement>>>::from(take(&mut self.statements));
+        while let Some(statement) = old_statements.pop_front() {
             if let Spanned {
                 node: OutermostScopeStatement::IncludeStatement(filename),
                 ..
             } = statement
             {
-                if inclusion_depth > config.max_inclusion_depth {
-                    return Err(Error::Recursion {
-                        message: format!(
-                            "maximal include depth of {} exceeded",
-                            config.max_inclusion_depth
-                        ),
-                        path: (*self.included_files[statement.file_id]).to_path_buf(),
-                        span: (statement.span.start, statement.span.end),
-                    });
-                }
-                self.include_file(
+                let included_statements = self.get_included_statements(
                     &PathBuf::from(&*self.identifiers[filename]),
-                    inclusion_depth,
                     config,
                 )?;
+                for included_statement in included_statements.into_iter().rev() {
+                    old_statements.push_front(included_statement);
+                }
             } else {
-                self.statements.push(statement);
+                new_statements.push(statement);
             }
         }
+        self.statements = new_statements;
         Ok(())
     }
 
@@ -327,7 +309,7 @@ impl Database {
     /// [`Error::Syntax`] if its content is not a syntactically valid
     /// Metamath database.
     pub fn preprocess(&mut self) -> Result<(), Error> {
-        self.include_files(0, &ParsingConfig::default())?;
+        self.include_files(&ParsingConfig::default())?;
         Ok(())
     }
 }
@@ -472,33 +454,6 @@ mod tests {
     }
 
     #[test]
-    fn too_long_including_chain() {
-        let mut included_file = NamedTempFile::new().unwrap();
-        included_file
-            .write_all(&"$[ filename $]".to_owned().into_bytes())
-            .unwrap();
-        let mut database = Database::default();
-        let error = database
-            .include_file(
-                included_file.path(),
-                1,
-                &ParsingConfig {
-                    max_block_nesting: 1,
-                    max_inclusion_depth: 1,
-                },
-            )
-            .unwrap_err();
-        assert_eq!(
-            error,
-            Error::Recursion {
-                path: included_file.path().to_path_buf(),
-                span: (0, 14),
-                message: String::from("maximal include depth of 1 exceeded")
-            }
-        );
-    }
-
-    #[test]
     fn too_deeply_nested_blocks() {
         let mut database = Database::default();
         let error = database
@@ -507,10 +462,17 @@ mod tests {
                 0,
                 &ParsingConfig {
                     max_block_nesting: 1,
-                    max_inclusion_depth: 1,
                 },
             )
             .unwrap_err();
+        assert_eq!(
+            error,
+            Error::Recursion {
+                path: PathBuf::from("main.mm"),
+                span: (1, 4),
+                message: String::from("maximal block nesting depth of 1 exceeded")
+            }
+        );
         assert_eq!(
             error.to_string(),
             "main.mm:1:4: maximal block nesting depth of 1 exceeded"
