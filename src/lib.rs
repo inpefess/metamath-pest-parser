@@ -34,6 +34,6 @@
 //! ```
 
 pub mod ast;
-pub mod error;
 mod grammar;
 pub mod parser;
+pub mod parsing_error;
