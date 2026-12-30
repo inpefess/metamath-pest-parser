@@ -1,20 +1,19 @@
 # Metamath pest parser
 
-A [pest](https://pest.rs/) parser for the
-[Metamath](https://us.metamath.org/) language.
+A parser for the [Metamath](https://us.metamath.org/) language,
+implemented using [pest](https://pest.rs/).
 
 The PEG file `src/metamath.pest` is mostly based on [Appendix
 E](https://us.metamath.org/downloads/metamath.pdf#appendix.E) of the
 Metamath book. Notable differences are:
 
-* explicit whitespace inserted between tokens. In pest, built-in
-  `WHITESPACE` and `COMMENT` rules allow _zero or more_ whitespace
-  characters or comments between tokens, and it cannot be changed to
-  _one or more_
+* explicit whitespace between tokens. In pest, built-in `WHITESPACE`
+  and `COMMENT` rules allow _zero or more_ whitespace characters or
+  comments between tokens, and it cannot be changed to _one or more_
 * no `assert-statement` (grouping `axiom-statement` and
   `provable-statement`) and `hypothesis-statement` (grouping
-  `floating-statement` and` essential-statement`). However
-  conceptually valuable, they are useless for parsing.
+  `floating-statement` and` essential-statement`). Although
+  conceptually useful, these rules are unnecessary for parsing.
 * explicit rule for `expression` as a possibly empty sequence of math
   symbols added. The book mentions expressions but not in the EBNF
 * explicit rule for `label-list` as the first part of a compressed
@@ -24,13 +23,13 @@ Metamath book. Notable differences are:
 * no dedicated rules for `variable`, `typecode`, `constant` or
   `filename` - they are all `math_symbol`
 
-# Other notable design decisions
+# Other notable design choices
 
-This parser skips all comments, there is no special treatment for
+This parser skips all comments. No special treatment is given for
 typesetting comments `$t` and additional information comments `$j`.
 
-Comments must be followed by whitespace, not bare end-of-file
-(restriction allowed by Metamath language specification).
+Comments must be followed by whitespace; they cannot end directly at
+end-of-file (restriction allowed by Metamath language specification).
 
 Path references in file inclusion commands are treated as relative to
 the parser's process working directory (Metamath language

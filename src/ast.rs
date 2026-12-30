@@ -18,10 +18,10 @@ use std::ops::Range;
 use std::path::Path;
 use std::sync::Arc;
 
-/// An AST node together with its source location.
+/// An AST node together with its location in the source file.
 ///
-/// The `span` is a byte range in the node's source file; combined with
-/// `file_id`, it maps the node back to its origin.
+/// The `span` is a byte range in the node's source file; together with
+/// `file_id`,  it identifies the node's origin.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Spanned<T> {
     /// ID of the file this node was parsed from.
@@ -34,13 +34,14 @@ pub struct Spanned<T> {
 
 /// A parsed Metamath database consists of a sequence of statements.
 ///
-/// The database also owns lists of identifiers and included files. Every
-/// element of these lists is stored only once and then referred by its index.
+/// The database also owns lists of identifiers and included files. Each
+/// element of these lists is stored only once and subsequently referenced by
+/// its index.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Database {
     /// Identifiers: labels and math symbols.
     pub identifiers: IndexSet<Arc<str>>,
-    /// Files included into the database.
+    /// Files included in the database.
     pub included_files: IndexSet<Arc<Path>>,
     /// Outermost scope statements.
     pub statements: Vec<Spanned<OutermostScopeStatement>>,
@@ -57,7 +58,7 @@ pub enum OutermostScopeStatement {
     Statement(Statement),
 }
 
-/// A statement (except for meta-constant declarations).
+/// A statement other than a meta-constant declaration.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Statement {
     /// An axiom statement (`$a`).
@@ -69,7 +70,7 @@ pub enum Statement {
         /// The axiom's expression.
         expression: Vec<usize>,
     },
-    /// A `${ ... $}` block containing nested statements.
+    /// A `${ ... $}` block containing statements nested within it..
     BlockStatement(Vec<Spanned<Statement>>),
     /// A `$d` statement declaring pairwise-disjoint meta-variables.
     DisjointStatement(Vec<usize>),
@@ -86,12 +87,13 @@ pub enum Statement {
     FloatingStatement {
         /// The statement's label.
         label: usize,
-        /// The meta-variable's typecode, e.g. `wff`.
+        /// The typecode of the meta-variable, e.g. `wff`.
         typecode: usize,
         /// The meta-variable.
         variable: usize,
     },
-    /// A provable statement (`$p`) with a compressed or uncompressed proof.
+    /// A provable statement (`$p`) with either a compressed or an uncompressed
+    /// proof.
     ProvableStatement {
         /// The statement's label.
         label: usize,
@@ -109,16 +111,16 @@ pub enum Statement {
 /// The proof of a provable statement.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Proof {
-    /// A compressed proof: the referenced labels in a `(...)` list, followed
-    /// by the uppercase proof block.
+    /// A compressed proof consisting of the referenced labels in a `( ... )`
+    /// list, followed by an uppercase proof block.
     CompressedProof {
-        /// The labels referenced by the compressed block.
+        /// The labels referenced in the compressed proof block.
         labels: Vec<usize>,
-        /// The compressed proof characters, e.g. `AB?CD`.
+        /// The characters of the compressed proof block, e.g. `AB?CD`.
         compressed_proof_block: String,
     },
-    /// An uncompressed proof: the sequence of labels (or `?` for unknown
-    /// steps) applied in order.
+    /// An uncompressed proof consisting of a sequence of labels (or `?` for
+    /// unknown steps) applied in order.
     UncompressedProof(Vec<usize>),
 }
 

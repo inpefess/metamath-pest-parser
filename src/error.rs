@@ -14,28 +14,39 @@
 
 //! Error types for parsing and preprocessing Metamath databases.
 
+use crate::grammar::Rule;
+use pest::error::{Error as PestError, LineColLocation};
 use std::error::Error;
 use std::fmt;
 use std::io;
 use std::path::PathBuf;
 
-/// An error encountered while parsing or preprocessing a Metamath database.
+/// An error that occurred while parsing or preprocessing a Metamath database.
 #[derive(Debug)]
 pub enum ParsingError {
     /// A file could not be read.
     Io {
-        /// The file that could not be accessed.
+        /// The file that could not be read.
         path: PathBuf,
         /// The underlying I/O error.
         source: io::Error,
+    },
+    /// Recursion depth limits reached.
+    Recursion {
+        /// A human-readable description of the error.
+        message: String,
+        /// The file in which the error occurred.
+        path: PathBuf,
+        /// Byte range of the code raising the error.
+        span: (usize, usize),
     },
     /// The input is not a syntactically valid Metamath database.
     Syntax {
         /// A human-readable description of the syntax error.
         message: String,
-        /// The file the error occurred in.
+        /// The file in which the error occurred.
         path: PathBuf,
-        /// The line and column of the error.
+        /// The line and column at which the error occurred.
         position: (usize, usize),
     },
 }
@@ -52,6 +63,14 @@ impl fmt::Display for ParsingError {
                 let (line, column) = position;
                 write!(f, "{}:{line}:{column}: {message}", path.display())
             }
+            Self::Recursion {
+                message,
+                path,
+                span,
+            } => {
+                let (start, end) = span;
+                write!(f, "{}:{start}:{end}: {message}", path.display())
+            }
         }
     }
 }
@@ -60,7 +79,7 @@ impl Error for ParsingError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::Io { source, .. } => Some(source),
-            Self::Syntax { .. } => None,
+            Self::Syntax { .. } | Self::Recursion { .. } => None,
         }
     }
 }
@@ -79,6 +98,18 @@ impl PartialEq for ParsingError {
                     path: path_two,
                     position: position_two,
                 },
+            )
+            | (
+                ParsingError::Recursion {
+                    message: message_one,
+                    path: path_one,
+                    span: position_one,
+                },
+                ParsingError::Recursion {
+                    message: message_two,
+                    path: path_two,
+                    span: position_two,
+                },
             ) => {
                 (message_one == message_two)
                     && (path_one == path_two)
@@ -89,9 +120,25 @@ impl PartialEq for ParsingError {
     }
 }
 
+impl ParsingError {
+    #[must_use = "alternative constructor"]
+    pub fn from_pest_error(error: &PestError<Rule>, path: PathBuf) -> ParsingError {
+        let (line, column) = match &error.line_col {
+            LineColLocation::Pos(position) => *position,
+            LineColLocation::Span(start, _) => *start,
+        };
+        ParsingError::Syntax {
+            path,
+            message: error.to_string(),
+            position: (line, column),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pest::error::ErrorVariant;
 
     #[test]
     fn io_error_source() {
@@ -160,5 +207,25 @@ mod tests {
                 source: io::Error::other("test")
             }
         );
+    }
+
+    #[test]
+    fn syntax_error_from_span() {
+        let input = "$c x $.";
+        let span = pest::Span::new(input, 0, 3).unwrap();
+        let error = PestError::new_from_span(
+            ErrorVariant::CustomError {
+                message: "test error".to_owned(),
+            },
+            span,
+        );
+        let error = ParsingError::from_pest_error(&error, PathBuf::from("main.mm"));
+        assert!(matches!(
+            &error,
+            ParsingError::Syntax {
+                position: (1, 1),
+                ..
+            }
+        ));
     }
 }

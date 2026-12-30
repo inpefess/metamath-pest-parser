@@ -15,12 +15,12 @@
 //! A [pest](https://pest.rs/) parser for
 //! the [Metamath](https://us.metamath.org/) language.
 //!
-//! Call [`parse`](parser::parse) to parse a text input.
-//! Please note that it does not include preprocessing, so all include
+//! Call [`parse`](parser::parse) to parse a text string.
+//! Note that preprocessing is done separately, so all file inclusion
 //! commands (`$[ filename $]`) are left as they are.
 //! Use [`preprocess`](ast::Database::preprocess) to resolve them.
 //! All identifiers are stored in an [`index`](ast::Database::identifiers)
-//! and then referenced by respective AST nodes.
+//! and referenced by the corresponding AST nodes.
 //!
 //! ```
 //! use metamath_pest_parser::ast::OutermostScopeStatement;

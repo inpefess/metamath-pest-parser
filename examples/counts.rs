@@ -12,15 +12,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Counts the outermost statements of a Metamath database.
+//! Counts the outermost scope statements of a Metamath database.
 use metamath_pest_parser::parser::parse;
 use std::env;
 use std::fs;
 use tracing::{error, info};
 use tracing_subscriber::fmt;
 
-/// Parses the database named on the command line and prints the number of
-/// its outermost statements on standard output.
+/// Parses the database specified on the command line and prints the number of /// its outermost scope statements to standard output.
 fn main() {
     fmt::init();
     let path = env::args_os().nth(1).unwrap();
