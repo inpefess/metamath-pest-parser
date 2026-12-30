@@ -19,12 +19,12 @@ use std::fmt;
 use std::io;
 use std::path::PathBuf;
 
-/// An error encountered while parsing or preprocessing a Metamath database.
+/// An error that occurred while parsing or preprocessing a Metamath database.
 #[derive(Debug)]
 pub enum ParsingError {
     /// A file could not be read.
     Io {
-        /// The file that could not be accessed.
+        /// The file that could not be read.
         path: PathBuf,
         /// The underlying I/O error.
         source: io::Error,
@@ -33,9 +33,9 @@ pub enum ParsingError {
     Syntax {
         /// A human-readable description of the syntax error.
         message: String,
-        /// The file the error occurred in.
+        /// The file in which the error occurred.
         path: PathBuf,
-        /// The line and column of the error.
+        /// The line and column at which the error occurred.
         position: (usize, usize),
     },
 }

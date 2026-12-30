@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// A grammar for the Metamath language, following the Metamath spec:
+// A grammar for the Metamath language, based on the Metamath specification:
 // https://us.metamath.org/metamath/metamath.pdf
 // 
 // Whitespace is matched explicitly rather than through pest's built-in

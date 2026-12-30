@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Metamath database parsing and preprocessing.
+//! Parsing and preprocessing of Metamath databases.
 
 use crate::ast::{Database, OutermostScopeStatement, Proof, Spanned, Statement};
 use crate::error::ParsingError;
@@ -27,9 +27,11 @@ use std::sync::Arc;
 
 /// Configurable parsing parameters.
 struct ParsingConfig {
-    /// Maximum nesting depth of `${ ... $}` blocks accepted when parsing.
+    /// Maximum nesting depth of `${ ... $}` blocks blocks allowed during
+    /// parsing.
     max_block_nesting: usize,
-    /// Maximum depth of `$[ file $]` include chains accepted during preprocessing.
+    /// Maximum depth of `$[ file $]` inclusion chains allowed during
+    /// preprocessing.
     max_inclusion_depth: usize,
 }
 
@@ -43,7 +45,7 @@ impl Default for ParsingConfig {
 }
 
 impl Database {
-    /// Finds an existing `identifier` or adds a new one and returns its index.
+    /// Finds an existing `identifier` or adds a new one, returning its index.
     pub(crate) fn get_or_create_identifier_index(&mut self, identifier: &str) -> usize {
         if let Some(index) = self.identifiers.get_index_of(identifier) {
             return index;
@@ -52,9 +54,9 @@ impl Database {
         self.identifiers.len() - 1
     }
 
-    /// Append parsed and preprocessed content of a file by `include_path` to
-    /// the database, works recursively, relies on depth control in
-    /// `Database::include_files`.
+    /// Appends the parsed and preprocessed contents of the file specified by
+    /// `include_path` to the database. Works recursively and relies on depth
+    /// control in `Database::include_files`.
     fn include_file(
         &mut self,
         include_path: &Path,
@@ -69,8 +71,9 @@ impl Database {
         Ok(())
     }
 
-    /// Replaces file inclusion commands `$[ filename $]` with contents of
-    /// respective files, works recursively with `inclusion_depth` control.
+    /// Replaces file inclusion commands `$[ filename $]` with the contents of
+    /// the corresponding files. Works recursively, with `inclusion_depth`
+    /// controlling the recursion depth.
     fn include_files(
         &mut self,
         inclusion_depth: usize,
@@ -106,7 +109,7 @@ impl Database {
         Ok(())
     }
 
-    /// Create a new Metamath database.
+    /// Creates a new Metamath database.
     ///
     /// Default file name is `main.mm`.
     ///
@@ -128,7 +131,7 @@ impl Database {
         }
     }
 
-    /// Parses `input` as if coming from file with `file_id`.
+    /// Parses `input` as if it came from the file identified by `file_id`.
     ///
     /// # Errors
     ///
@@ -157,18 +160,17 @@ impl Database {
     }
 
     /// Collects the child pairs of a pair as interned identifiers, e.g. the
-    /// symbols of constants or variables in a list.
+    /// symbols representing constants or variables in a list.
     fn parse_expression(&mut self, pair: Pair<Rule>) -> Vec<usize> {
         pair.into_inner()
             .map(|token| self.get_or_create_identifier_index(token.as_str()))
             .collect()
     }
 
-    /// Reads a file from `path` and parses its contents.
+    /// Reads and parses the contents of the file at `path`.
     ///
-    /// If the `path` is already in
-    /// [`included_files`](Database::included_files), it is skipped. Otherwise,
-    /// it is registered in this list.
+    /// If `path` is already in [`included_files`](Database::included_files),
+    /// the file is skipped. Otherwise, its path is added to the list.
     ///
     /// # Errors
     ///
@@ -189,8 +191,9 @@ impl Database {
         Ok(())
     }
 
-    /// Parses a labeled statement pair into its [`Statement`] variant.
-    fn parse_labeled_statement(&mut self, statement: Pair<Rule>) -> Statement {
+    /// Parses a pair representing a labelled statement into the corresponding
+    /// [`Statement`] variant.
+    fn parse_labelled_statement(&mut self, statement: Pair<Rule>) -> Statement {
         let rule = statement.as_rule();
         let mut pairs = statement.into_inner();
         let label = self.get_or_create_identifier_index(pairs.next().unwrap().as_str());
@@ -221,11 +224,11 @@ impl Database {
                 typecode,
                 expression: self.parse_expression(pairs.next().unwrap()),
             },
-            _ => unreachable!("unexpected labeled statement rule {rule:?}"),
+            _ => unreachable!("unexpected labelled statement rule {rule:?}"),
         }
     }
 
-    /// Parses one outermost statement pair into an
+    /// Parses a pair representing an outermost scope statement into an
     /// [`OutermostScopeStatement`].
     fn parse_outermost_statement(
         &mut self,
@@ -251,7 +254,7 @@ impl Database {
         }
     }
 
-    /// Parses a proof pair of a provable statement.
+    /// Parses a pair representing the proof of a provable statement.
     fn parse_proof(&mut self, proof: Pair<Rule>) -> Proof {
         match proof.as_rule() {
             Rule::uncompressed_proof => Proof::UncompressedProof(self.parse_expression(proof)),
@@ -270,7 +273,7 @@ impl Database {
         }
     }
 
-    /// Parses a statement pair into a [`Statement`].
+    /// Parses a pair representing a statement into a [`Statement`].
     fn parse_statement(
         &mut self,
         pair: Pair<Rule>,
@@ -313,18 +316,19 @@ impl Database {
             Rule::floating_statement
             | Rule::essential_statement
             | Rule::axiom_statement
-            | Rule::provable_statement => Ok(self.parse_labeled_statement(pair)),
+            | Rule::provable_statement => Ok(self.parse_labelled_statement(pair)),
             _ => unreachable!("unexpected statement rule {:?}", pair.as_rule()),
         }
     }
 
-    /// Replaces file inclusion commands `$[ filename $]` with contents of
-    /// respective files. Only the first reference to a given file is included;
-    /// any later references to the same file (whether in the top-level file or
-    /// in included files) cause the inclusion command to be ignored (treated
-    /// like white space). A file self-reference is ignored, as is any reference
-    /// to the top-level file (to avoid loops). All the included files can be
-    /// found in [`included_files`](Database::included_files).
+    /// Replaces file inclusion commands `$[ filename $]` with the contents of
+    /// the corresponding files. Only the first reference to a given file is
+    /// included; any later references to the same file (whether in the
+    /// top-level file or in included files) cause the inclusion command to be
+    /// ignored (treated like white space). A file self-reference is ignored,
+    /// as is any reference to the top-level file (to avoid loops). All
+    /// included files are listed in
+    /// [`included_files`](Database::included_files).
     ///
     /// # Errors
     ///
@@ -345,12 +349,12 @@ impl Default for Database {
 
 /// Parses a Metamath database from `input`.
 ///
-/// The returned database contains exactly one file, named `main.mm`; all of
-/// its statements refer to it through its index (zero).
+/// The returned database contains exactly one file, named `main.mm`. All
+/// statements refer to this file by its index (zero).
 ///
-/// File inclusion commands `$[ filename $]` are kept as
+/// File inclusion commands `$[ filename $]` are retained as
 /// [`IncludeStatement`](crate::ast::OutermostScopeStatement::IncludeStatement)
-/// nodes; use [`Database::preprocess`] to replace them with the contents of
+/// nodes. Use [`Database::preprocess`] to replace them with the contents of
 /// the included files.
 ///
 /// # Errors
@@ -423,10 +427,10 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "unexpected labeled statement rule")]
-    fn labeled_statement_guard_fires() {
+    #[should_panic(expected = "unexpected labelled statement rule")]
+    fn labelled_statement_guard_fires() {
         let mut database = Database::default();
-        database.parse_labeled_statement(constant_statement_pair());
+        database.parse_labelled_statement(constant_statement_pair());
     }
 
     #[test]
