@@ -16,14 +16,14 @@
 
 use crate::grammar::Rule;
 use pest::error::{Error as PestError, LineColLocation};
-use std::error::Error;
+use std::error::Error as StandardError;
 use std::fmt;
 use std::io;
 use std::path::PathBuf;
 
 /// An error that occurred while parsing or preprocessing a Metamath database.
 #[derive(Debug)]
-pub enum ParsingError {
+pub enum Error {
     /// A file could not be read.
     Io {
         /// The file that could not be read.
@@ -51,7 +51,7 @@ pub enum ParsingError {
     },
 }
 
-impl fmt::Display for ParsingError {
+impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Io { path, source } => write!(f, "{}: {source}", path.display()),
@@ -75,8 +75,8 @@ impl fmt::Display for ParsingError {
     }
 }
 
-impl Error for ParsingError {
-    fn source(&self) -> Option<&(dyn Error + 'static)> {
+impl StandardError for Error {
+    fn source(&self) -> Option<&(dyn StandardError + 'static)> {
         match self {
             Self::Io { source, .. } => Some(source),
             Self::Syntax { .. } | Self::Recursion { .. } => None,
@@ -84,28 +84,28 @@ impl Error for ParsingError {
     }
 }
 
-impl PartialEq for ParsingError {
+impl PartialEq for Error {
     fn eq(&self, other: &Self) -> bool {
         match (&self, other) {
             (
-                ParsingError::Syntax {
+                Error::Syntax {
                     message: message_one,
                     path: path_one,
                     position: position_one,
                 },
-                ParsingError::Syntax {
+                Error::Syntax {
                     message: message_two,
                     path: path_two,
                     position: position_two,
                 },
             )
             | (
-                ParsingError::Recursion {
+                Error::Recursion {
                     message: message_one,
                     path: path_one,
                     span: position_one,
                 },
-                ParsingError::Recursion {
+                Error::Recursion {
                     message: message_two,
                     path: path_two,
                     span: position_two,
@@ -120,14 +120,14 @@ impl PartialEq for ParsingError {
     }
 }
 
-impl ParsingError {
+impl Error {
     #[must_use = "alternative constructor"]
-    pub fn from_pest_error(error: &PestError<Rule>, path: PathBuf) -> ParsingError {
+    pub fn from_pest_error(error: &PestError<Rule>, path: PathBuf) -> Error {
         let (line, column) = match &error.line_col {
             LineColLocation::Pos(position) => *position,
             LineColLocation::Span(start, _) => *start,
         };
-        ParsingError::Syntax {
+        Error::Syntax {
             path,
             message: error.to_string(),
             position: (line, column),
@@ -142,7 +142,7 @@ mod tests {
 
     #[test]
     fn io_error_source() {
-        let error = ParsingError::Io {
+        let error = Error::Io {
             path: PathBuf::from("missing.mm"),
             source: io::Error::other("not found"),
         };
@@ -152,7 +152,7 @@ mod tests {
 
     #[test]
     fn syntax_error_display() {
-        let error = ParsingError::Syntax {
+        let error = Error::Syntax {
             message: "expected $.".to_owned(),
             path: PathBuf::from("main.mm"),
             position: (1, 5),
@@ -164,12 +164,12 @@ mod tests {
     #[test]
     fn compare_errors_with_different_messages() {
         assert_ne!(
-            ParsingError::Syntax {
+            Error::Syntax {
                 message: String::from("one"),
                 path: PathBuf::from("one"),
                 position: (0, 1)
             },
-            ParsingError::Syntax {
+            Error::Syntax {
                 message: String::from("two"),
                 path: PathBuf::from("one"),
                 position: (0, 1)
@@ -180,12 +180,12 @@ mod tests {
     #[test]
     fn compare_errors_with_different_paths() {
         assert_ne!(
-            ParsingError::Syntax {
+            Error::Syntax {
                 message: String::from("one"),
                 path: PathBuf::from("one"),
                 position: (0, 1)
             },
-            ParsingError::Syntax {
+            Error::Syntax {
                 message: String::from("one"),
                 path: PathBuf::from("two"),
                 position: (0, 1)
@@ -195,14 +195,14 @@ mod tests {
 
     #[test]
     fn compare_errors_of_different_types() {
-        let syntax_error = ParsingError::Syntax {
+        let syntax_error = Error::Syntax {
             message: String::from("one"),
             path: PathBuf::from("one"),
             position: (0, 1),
         };
         assert_ne!(
             syntax_error,
-            ParsingError::Io {
+            Error::Io {
                 path: PathBuf::from("one"),
                 source: io::Error::other("test")
             }
@@ -219,10 +219,10 @@ mod tests {
             },
             span,
         );
-        let error = ParsingError::from_pest_error(&error, PathBuf::from("main.mm"));
+        let error = Error::from_pest_error(&error, PathBuf::from("main.mm"));
         assert!(matches!(
             &error,
-            ParsingError::Syntax {
+            Error::Syntax {
                 position: (1, 1),
                 ..
             }
