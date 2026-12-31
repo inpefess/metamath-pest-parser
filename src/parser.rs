@@ -14,7 +14,7 @@
 
 //! Parsing and preprocessing of Metamath databases.
 
-use crate::ast::{Database, OutermostScopeStatement, Proof, Spanned, Statement};
+use crate::ast::{OutermostScopeStatement, Proof, Spanned, Statement};
 use crate::grammar::{MetamathParser, Rule};
 use crate::parsing_error::ParsingError;
 use indexmap::IndexSet;
@@ -28,6 +28,21 @@ use std::sync::Arc;
 
 /// Default database filename.
 const DEFAULT_DATABASE_FILENAME: &str = "main.mm";
+
+/// A parsed Metamath database consists of a sequence of statements.
+///
+/// The database also owns lists of identifiers and included files. Each
+/// element of these lists is stored only once and subsequently referenced by
+/// its index.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Database {
+    /// Identifiers: labels and math symbols.
+    pub identifiers: IndexSet<Arc<str>>,
+    /// Files included in the database.
+    pub included_files: IndexSet<Arc<Path>>,
+    /// Outermost scope statements.
+    pub statements: Vec<Spanned<OutermostScopeStatement>>,
+}
 
 /// Configurable parsing parameters.
 struct ParsingConfig {

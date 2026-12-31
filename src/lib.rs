@@ -18,8 +18,8 @@
 //! Call [`parse`](parser::parse) to parse a text string.
 //! Note that preprocessing is done separately, so all file inclusion
 //! commands (`$[ filename $]`) are left as they are.
-//! Use [`preprocess`](ast::Database::preprocess) to resolve them.
-//! All identifiers are stored in an [`index`](ast::Database::identifiers)
+//! Use [`preprocess`](parser::Database::preprocess) to resolve them.
+//! All identifiers are stored in an [`index`](parser::Database::identifiers)
 //! and referenced by the corresponding AST nodes.
 //!
 //! ```
