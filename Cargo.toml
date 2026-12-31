@@ -1,6 +1,6 @@
 [package]
 name = "metamath-pest-parser"
-version = "0.0.6"
+version = "0.0.8"
 edition = "2024"
 rust-version = "1.100.1"
 description = "Pest parser for the Metamath language"
@@ -45,6 +45,7 @@ print_stdout = "deny"
 module_name_repetitions = "deny"
 error_impl_error = "deny"
 expect_used = "deny"
+doc_paragraphs_missing_punctuation = "deny"
 
 [lints.rustdoc]
 private_doc_tests = "deny"
