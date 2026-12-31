@@ -3,7 +3,7 @@
 A parser for the [Metamath](https://us.metamath.org/) language,
 implemented using [pest](https://pest.rs/).
 
-The PEG file `src/metamath.pest` is mostly based on [Appendix
+The [PEG file](src/metamath.pest) is mostly based on [Appendix
 E](https://us.metamath.org/downloads/metamath.pdf#appendix.E) of the
 Metamath book. Notable differences are:
 
