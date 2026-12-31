@@ -13,10 +13,7 @@
 // limitations under the License.
 
 //! Abstract syntax tree for the Metamath language.
-use indexmap::IndexSet;
 use std::ops::Range;
-use std::path::Path;
-use std::sync::Arc;
 
 /// An AST node together with its location in the source file.
 ///
@@ -30,21 +27,6 @@ pub struct Spanned<T> {
     pub node: T,
     /// Byte range of the node in its source file.
     pub span: Range<usize>,
-}
-
-/// A parsed Metamath database consists of a sequence of statements.
-///
-/// The database also owns lists of identifiers and included files. Each
-/// element of these lists is stored only once and subsequently referenced by
-/// its index.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Database {
-    /// Identifiers: labels and math symbols.
-    pub identifiers: IndexSet<Arc<str>>,
-    /// Files included in the database.
-    pub included_files: IndexSet<Arc<Path>>,
-    /// Outermost scope statements.
-    pub statements: Vec<Spanned<OutermostScopeStatement>>,
 }
 
 /// A statement appearing at the outermost scope of a database.
@@ -144,7 +126,7 @@ mod tests {
             }),
             span: 0..48,
         }];
-        assert_eq!(database.statements, expected.as_slice());
+        assert_eq!(database.statements(), expected.as_slice());
     }
 
     #[test]
@@ -159,7 +141,7 @@ mod tests {
             }])),
             span: 0..11,
         }];
-        assert_eq!(database.statements, expected.as_slice());
+        assert_eq!(database.statements(), expected.as_slice());
     }
 
     #[test]
@@ -178,7 +160,7 @@ mod tests {
             }),
             span: 0..50,
         }];
-        assert_eq!(database.statements, expected.as_slice());
+        assert_eq!(database.statements(), expected.as_slice());
     }
 
     #[test]
@@ -192,7 +174,7 @@ mod tests {
             ]),
             span: 0..9,
         }];
-        assert_eq!(database.statements, expected.as_slice());
+        assert_eq!(database.statements(), expected.as_slice());
     }
 
     #[test]
@@ -207,7 +189,7 @@ mod tests {
             ])),
             span: 0..11,
         }];
-        assert_eq!(database.statements, expected.as_slice());
+        assert_eq!(database.statements(), expected.as_slice());
     }
 
     #[test]
@@ -225,7 +207,7 @@ mod tests {
             }),
             span: 0..48,
         }];
-        assert_eq!(database.statements, expected.as_slice());
+        assert_eq!(database.statements(), expected.as_slice());
     }
 
     #[test]
@@ -240,7 +222,7 @@ mod tests {
             }),
             span: 0..29,
         }];
-        assert_eq!(database.statements, expected.as_slice());
+        assert_eq!(database.statements(), expected.as_slice());
     }
 
     #[test]
@@ -253,7 +235,7 @@ mod tests {
             ),
             span: 0..13,
         }];
-        assert_eq!(database.statements, expected.as_slice());
+        assert_eq!(database.statements(), expected.as_slice());
     }
 
     #[test]
@@ -267,7 +249,7 @@ mod tests {
             ])),
             span: 0..9,
         }];
-        assert_eq!(database.statements, expected.as_slice());
+        assert_eq!(database.statements(), expected.as_slice());
     }
 
     #[test]
@@ -287,6 +269,6 @@ mod tests {
             }),
             span: 0..48,
         }];
-        assert_eq!(database.statements, expected.as_slice());
+        assert_eq!(database.statements(), expected.as_slice());
     }
 }
