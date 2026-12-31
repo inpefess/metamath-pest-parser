@@ -235,7 +235,15 @@ impl Database {
     /// Parses a pair representing the proof of a provable statement.
     fn parse_proof(&mut self, proof: Pair<Rule>) -> Proof {
         match proof.as_rule() {
-            Rule::uncompressed_proof => Proof::UncompressedProof(self.parse_expression(proof)),
+            Rule::uncompressed_proof => Proof::UncompressedProof(
+                proof
+                    .into_inner()
+                    .map(|token| match token.as_rule() {
+                        Rule::label => Some(self.get_or_create_identifier_index(token.as_str())),
+                        _ => None,
+                    })
+                    .collect(),
+            ),
             Rule::compressed_proof => {
                 let mut pairs = proof.into_inner();
                 let labels = self.parse_expression(pairs.next().unwrap());

@@ -121,7 +121,7 @@ pub enum Proof {
     },
     /// An uncompressed proof consisting of a sequence of labels (or `?` for
     /// unknown steps) applied in order.
-    UncompressedProof(Vec<usize>),
+    UncompressedProof(Vec<Option<usize>>),
 }
 
 #[cfg(test)]
@@ -280,9 +280,9 @@ mod tests {
                 typecode: database.get_or_create_identifier_index("is-true"),
                 expression: vec![database.get_or_create_identifier_index("Something")],
                 proof: Proof::UncompressedProof(vec![
-                    database.get_or_create_identifier_index("lemma"),
-                    database.get_or_create_identifier_index("?"),
-                    database.get_or_create_identifier_index("lemma"),
+                    Some(database.get_or_create_identifier_index("lemma")),
+                    None,
+                    Some(database.get_or_create_identifier_index("lemma")),
                 ]),
             }),
             span: 0..48,
