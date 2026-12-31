@@ -126,7 +126,7 @@ mod tests {
             }),
             span: 0..48,
         }];
-        assert_eq!(database.statements, expected.as_slice());
+        assert_eq!(database.statements(), expected.as_slice());
     }
 
     #[test]
@@ -141,7 +141,7 @@ mod tests {
             }])),
             span: 0..11,
         }];
-        assert_eq!(database.statements, expected.as_slice());
+        assert_eq!(database.statements(), expected.as_slice());
     }
 
     #[test]
@@ -160,7 +160,7 @@ mod tests {
             }),
             span: 0..50,
         }];
-        assert_eq!(database.statements, expected.as_slice());
+        assert_eq!(database.statements(), expected.as_slice());
     }
 
     #[test]
@@ -174,7 +174,7 @@ mod tests {
             ]),
             span: 0..9,
         }];
-        assert_eq!(database.statements, expected.as_slice());
+        assert_eq!(database.statements(), expected.as_slice());
     }
 
     #[test]
@@ -189,7 +189,7 @@ mod tests {
             ])),
             span: 0..11,
         }];
-        assert_eq!(database.statements, expected.as_slice());
+        assert_eq!(database.statements(), expected.as_slice());
     }
 
     #[test]
@@ -207,7 +207,7 @@ mod tests {
             }),
             span: 0..48,
         }];
-        assert_eq!(database.statements, expected.as_slice());
+        assert_eq!(database.statements(), expected.as_slice());
     }
 
     #[test]
@@ -222,7 +222,7 @@ mod tests {
             }),
             span: 0..29,
         }];
-        assert_eq!(database.statements, expected.as_slice());
+        assert_eq!(database.statements(), expected.as_slice());
     }
 
     #[test]
@@ -235,7 +235,7 @@ mod tests {
             ),
             span: 0..13,
         }];
-        assert_eq!(database.statements, expected.as_slice());
+        assert_eq!(database.statements(), expected.as_slice());
     }
 
     #[test]
@@ -249,7 +249,7 @@ mod tests {
             ])),
             span: 0..9,
         }];
-        assert_eq!(database.statements, expected.as_slice());
+        assert_eq!(database.statements(), expected.as_slice());
     }
 
     #[test]
@@ -269,6 +269,6 @@ mod tests {
             }),
             span: 0..48,
         }];
-        assert_eq!(database.statements, expected.as_slice());
+        assert_eq!(database.statements(), expected.as_slice());
     }
 }

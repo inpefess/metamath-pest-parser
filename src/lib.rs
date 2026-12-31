@@ -28,8 +28,8 @@
 //!
 //! let database = parse("$c wff $.").unwrap();
 //! if let OutermostScopeStatement::ConstantStatement(ref constants) =
-//!     database.statements[0].node {
-//!     assert_eq!(&*database.identifiers[constants[0]], "wff");
+//!     database.statements()[0].node {
+//!     assert_eq!(&*database.identifiers()[constants[0]], "wff");
 //! }
 //! ```
 

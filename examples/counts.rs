@@ -28,7 +28,7 @@ fn main() -> Result<()> {
     let input = read_to_string(&path)?;
     let mut database = parse(&input)?;
     database.preprocess()?;
-    let outermost_statements_count = database.statements.len();
+    let outermost_statements_count = database.statements().len();
     info!("{outermost_statements_count} outermost statements");
     Ok(())
 }

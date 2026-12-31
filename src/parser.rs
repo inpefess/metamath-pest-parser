@@ -37,11 +37,11 @@ const DEFAULT_DATABASE_FILENAME: &str = "main.mm";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Database {
     /// Identifiers: labels and math symbols.
-    pub identifiers: IndexSet<Arc<str>>,
+    identifiers: IndexSet<Arc<str>>,
     /// Files included in the database.
-    pub included_files: IndexSet<Arc<Path>>,
+    included_files: IndexSet<Arc<Path>>,
     /// Outermost scope statements.
-    pub statements: Vec<Spanned<OutermostScopeStatement>>,
+    statements: Vec<Spanned<OutermostScopeStatement>>,
 }
 
 /// Configurable parsing parameters.
@@ -67,11 +67,12 @@ impl Database {
         include_path: &Path,
         config: &ParsingConfig,
     ) -> Result<Vec<Spanned<OutermostScopeStatement>>, ParsingError> {
-        let mut included_database = Database {
+        let database = Database {
             identifiers: take(&mut self.identifiers),
             included_files: take(&mut self.included_files),
             statements: vec![],
         };
+        let mut included_database = database;
         let result = included_database.parse_file(include_path, config);
         self.identifiers = included_database.identifiers;
         self.included_files = included_database.included_files;
@@ -88,6 +89,12 @@ impl Database {
         }
         self.identifiers.insert(Arc::from(identifier));
         self.identifiers.len() - 1
+    }
+
+    /// Gets identifiers occurring in the database.
+    #[must_use = "getter"]
+    pub fn identifiers(&self) -> &IndexSet<Arc<str>> {
+        &self.identifiers
     }
 
     /// Replaces file inclusion commands `$[ filename $]` with the contents of
@@ -115,6 +122,12 @@ impl Database {
         }
         self.statements = new_statements;
         Ok(())
+    }
+
+    /// Gets files included in the database.
+    #[must_use = "getter"]
+    pub fn included_files(&self) -> &IndexSet<Arc<Path>> {
+        &self.included_files
     }
 
     /// Creates a new Metamath database.
@@ -347,6 +360,12 @@ impl Database {
         self.include_files(&ParsingConfig::default())?;
         Ok(())
     }
+
+    /// Gets database outermost scope statements.
+    #[must_use = "getter"]
+    pub fn statements(&self) -> &[Spanned<OutermostScopeStatement>] {
+        &self.statements
+    }
 }
 
 impl Default for Database {
@@ -377,10 +396,10 @@ impl Default for Database {
 /// use metamath_pest_parser::parser::parse;
 ///
 /// let database = parse("$[ filename $] $c constant $.").unwrap();
-/// assert_eq!(database.included_files.len(), 1);
-/// assert_eq!(&*database.included_files[0].as_os_str(), "main.mm");
+/// assert_eq!(database.included_files().len(), 1);
+/// assert_eq!(&*database.included_files()[0].as_os_str(), "main.mm");
 /// assert_eq!(
-///    database.statements[0].node,
+///    database.statements()[0].node,
 ///    OutermostScopeStatement::IncludeStatement(0)
 /// );
 /// ```
@@ -484,9 +503,10 @@ mod tests {
         assert_eq!(
             database.statements[0].node,
             OutermostScopeStatement::ConstantStatement(vec![
-                database.identifiers.get_index_of("test").unwrap()
+                database.identifiers().get_index_of("test").unwrap()
             ])
         );
+        assert_eq!(database.included_files().len(), 2);
     }
 
     #[test]
