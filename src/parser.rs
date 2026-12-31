@@ -26,7 +26,7 @@ use std::mem::take;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-/// Default database filename
+/// Default database filename.
 const DEFAULT_DATABASE_FILENAME: &str = "main.mm";
 
 /// Configurable parsing parameters.
