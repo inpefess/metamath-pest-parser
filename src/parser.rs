@@ -26,6 +26,9 @@ use std::mem::take;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+/// Default database filename
+const DEFAULT_DATABASE_FILENAME: &str = "main.mm";
+
 /// Configurable parsing parameters.
 struct ParsingConfig {
     /// Maximum nesting depth of `${ ... $}` blocks blocks allowed during
@@ -105,7 +108,7 @@ impl Database {
     fn new() -> Database {
         Database {
             identifiers: IndexSet::new(),
-            included_files: IndexSet::from([Arc::from(Path::new("main.mm"))]),
+            included_files: IndexSet::from([Arc::from(Path::new(DEFAULT_DATABASE_FILENAME))]),
             statements: vec![],
         }
     }
@@ -484,14 +487,14 @@ mod tests {
         assert_eq!(
             error,
             ParsingError::Recursion {
-                path: PathBuf::from("main.mm"),
+                path: PathBuf::from(DEFAULT_DATABASE_FILENAME),
                 position: (1, 4),
                 message: String::from("maximal block nesting depth of 1 exceeded")
             }
         );
         assert_eq!(
             error.to_string(),
-            "main.mm:1:4: maximal block nesting depth of 1 exceeded"
+            format!("{DEFAULT_DATABASE_FILENAME}:1:4: maximal block nesting depth of 1 exceeded")
         );
     }
 }
