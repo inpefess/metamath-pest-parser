@@ -13,6 +13,7 @@ categories = ["parser-implementations", "mathematics"]
 indexmap = "2.15.0"
 pest = "2.9.7"
 pest_derive = "2.9.7"
+thiserror = "2.0.28"
 
 [lints.rust]
 warnings = "deny"
