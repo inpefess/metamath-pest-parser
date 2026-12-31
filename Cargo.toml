@@ -47,6 +47,7 @@ module_name_repetitions = "deny"
 error_impl_error = "deny"
 expect_used = "deny"
 doc_paragraphs_missing_punctuation = "deny"
+doc_include_without_cfg = "deny"
 
 [lints.rustdoc]
 private_doc_tests = "deny"
