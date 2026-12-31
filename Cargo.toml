@@ -5,7 +5,7 @@ edition = "2024"
 rust-version = "1.100.1"
 description = "Pest parser for the Metamath language"
 repository = "https://codeberg.org/inpefess/metamath-pest-parser"
-license-file = "LICENSE"
+license = "MIT OR Apache-2.0"
 keywords = ["metamath", "pest", "parser"]
 categories = ["parser-implementations", "mathematics"]
 

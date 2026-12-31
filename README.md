@@ -23,7 +23,7 @@ Metamath book. Notable differences are:
 * no dedicated rules for `variable`, `typecode`, `constant` or
   `filename` - they are all `math_symbol`
 
-# Other notable design choices
+## Other notable design choices
 
 This parser skips all comments. No special treatment is given for
 typesetting comments `$t` and additional information comments `$j`.
@@ -35,7 +35,7 @@ Path references in file inclusion commands are treated as relative to
 the parser's process working directory (Metamath language
 specification explicitly leaves this unspecified).
 
-# How does this crate compare to metamath-knife
+## How does this crate compare to metamath-knife
 
 It does not.
 [metamath-knife](https://github.com/metamath/metamath-knife) is much
@@ -49,7 +49,23 @@ part of another Rust project, reusing `metamath-knife`'s codebase
 would not be particularly straightforward. But you could give
 `metamath-pest-parser` a try.
 
-# How to contribute
+## License
+
+Licensed under either of
+
+ * Apache License, Version 2.0
+   ([LICENSE-APACHE](LICENSE-APACHE) or <http://www.apache.org/licenses/LICENSE-2.0>)
+ * MIT license
+   ([LICENSE-MIT](LICENSE-MIT) or <http://opensource.org/licenses/MIT>)
+
+at your option.
+
+## Contribution
+
+Unless you explicitly state otherwise, any contribution intentionally
+submitted for inclusion in the work by you, as defined in the
+Apache-2.0 license, shall be dual licensed as above, without any
+additional terms or conditions.
 
 To report a bug, request a feature or ask for help, open an
 [issue](https://codeberg.org/inpefess/metamath-pest-parser/issues).
