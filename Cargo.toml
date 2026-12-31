@@ -1,6 +1,6 @@
 [package]
 name = "metamath-pest-parser"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 rust-version = "1.100.1"
 description = "A parser for the Metamath language, implemented using pest"
@@ -8,6 +8,7 @@ repository = "https://codeberg.org/inpefess/metamath-pest-parser"
 license = "MIT OR Apache-2.0"
 keywords = ["metamath", "pest", "parser"]
 categories = ["parser-implementations", "mathematics"]
+exclude = ["justfile"]
 
 [dependencies]
 indexmap = "2.15.0"
