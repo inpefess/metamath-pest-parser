@@ -19,7 +19,7 @@ use std::ops::Range;
 ///
 /// The `span` is a byte range in the node's source file; together with
 /// `file_id`,  it identifies the node's origin.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, Eq, PartialEq, Hash, Debug, Default)]
 pub struct Spanned<T> {
     /// ID of the file this node was parsed from.
     pub file_id: usize,
@@ -91,7 +91,7 @@ pub enum Statement {
 }
 
 /// The proof of a provable statement.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, Eq, PartialEq, Ord, PartialOrd, Hash, Debug)]
 pub enum Proof {
     /// A compressed proof consisting of the referenced labels in a `( ... )`
     /// list, followed by an uppercase proof block.

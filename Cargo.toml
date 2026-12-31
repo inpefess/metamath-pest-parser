@@ -1,11 +1,11 @@
 [package]
 name = "metamath-pest-parser"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.100.1"
-description = "Pest parser for the Metamath language"
+description = "A parser for the Metamath language, implemented using pest"
 repository = "https://codeberg.org/inpefess/metamath-pest-parser"
-license-file = "LICENSE"
+license = "MIT OR Apache-2.0"
 keywords = ["metamath", "pest", "parser"]
 categories = ["parser-implementations", "mathematics"]
 
@@ -47,6 +47,7 @@ module_name_repetitions = "deny"
 error_impl_error = "deny"
 expect_used = "deny"
 doc_paragraphs_missing_punctuation = "deny"
+doc_include_without_cfg = "deny"
 
 [lints.rustdoc]
 private_doc_tests = "deny"
