@@ -45,15 +45,16 @@ pub struct Database {
 }
 
 /// Configurable parsing parameters.
-struct ParsingConfig {
+#[derive(Clone, Eq, PartialEq, Ord, PartialOrd, Hash, Debug)]
+struct ParseConfig {
     /// Maximum nesting depth of `${ ... $}` blocks blocks allowed during
     /// parsing.
     max_block_nesting: usize,
 }
 
-impl Default for ParsingConfig {
+impl Default for ParseConfig {
     fn default() -> Self {
-        ParsingConfig {
+        ParseConfig {
             max_block_nesting: 1000,
         }
     }
@@ -65,7 +66,7 @@ impl Database {
     fn get_included_statements(
         &mut self,
         include_path: &Path,
-        config: &ParsingConfig,
+        config: &ParseConfig,
     ) -> Result<Vec<Spanned<OutermostScopeStatement>>, ParseError> {
         let database = Database {
             identifiers: take(&mut self.identifiers),
@@ -99,7 +100,7 @@ impl Database {
 
     /// Replaces file inclusion commands `$[ filename $]` with the contents of
     /// the corresponding files.
-    fn include_files(&mut self, config: &ParsingConfig) -> Result<(), ParseError> {
+    fn include_files(&mut self, config: &ParseConfig) -> Result<(), ParseError> {
         let mut new_statements = vec![];
         let mut old_statements =
             <VecDeque<Spanned<OutermostScopeStatement>>>::from(take(&mut self.statements));
@@ -151,7 +152,7 @@ impl Database {
         &mut self,
         input: &str,
         file_id: usize,
-        config: &ParsingConfig,
+        config: &ParseConfig,
     ) -> Result<(), ParseError> {
         for pair in MetamathParser::parse(Rule::database, input)
             .map_err(|error| {
@@ -189,7 +190,7 @@ impl Database {
     /// Returns a [`ParseError::Io`] if the file cannot be read, and a
     /// [`ParseError::Syntax`] if its content is not a syntactically valid
     /// Metamath database.
-    fn parse_file(&mut self, path: &Path, config: &ParsingConfig) -> Result<(), ParseError> {
+    fn parse_file(&mut self, path: &Path, config: &ParseConfig) -> Result<(), ParseError> {
         if self.included_files.contains(path) {
             return Ok(());
         }
@@ -245,7 +246,7 @@ impl Database {
     fn parse_outermost_statement(
         &mut self,
         statement_pair: Pair<'_, Rule>,
-        config: &ParsingConfig,
+        config: &ParseConfig,
         file_id: usize,
     ) -> Result<OutermostScopeStatement, ParseError> {
         match statement_pair.as_rule() {
@@ -298,7 +299,7 @@ impl Database {
         &mut self,
         pair: Pair<Rule>,
         block_nesting_depth: usize,
-        config: &ParsingConfig,
+        config: &ParseConfig,
         file_id: usize,
     ) -> Result<Statement, ParseError> {
         match pair.as_rule() {
@@ -357,7 +358,7 @@ impl Database {
     /// [`ParseError::Syntax`] if its content is not a syntactically valid
     /// Metamath database.
     pub fn preprocess(&mut self) -> Result<(), ParseError> {
-        self.include_files(&ParsingConfig::default())?;
+        self.include_files(&ParseConfig::default())?;
         Ok(())
     }
 
@@ -405,7 +406,7 @@ impl Default for Database {
 /// ```
 pub fn parse(input: &str) -> Result<Database, ParseError> {
     let mut database = Database::default();
-    database.parse(input, 0, &ParsingConfig::default())?;
+    database.parse(input, 0, &ParseConfig::default())?;
     Ok(database)
 }
 
@@ -451,7 +452,7 @@ mod tests {
     fn statement_guard_fires() {
         let mut database = Database::default();
         database
-            .parse_statement(constant_statement_pair(), 0, &ParsingConfig::default(), 0)
+            .parse_statement(constant_statement_pair(), 0, &ParseConfig::default(), 0)
             .unwrap_err();
     }
 
@@ -467,7 +468,7 @@ mod tests {
         let mut database = Database::default();
         let nonexistent_path = Path::new("this-file-does-not-exist");
         let error = database
-            .parse_file(nonexistent_path, &ParsingConfig::default())
+            .parse_file(nonexistent_path, &ParseConfig::default())
             .unwrap_err();
         assert!(matches!(&error, ParseError::Io { .. }));
     }
@@ -516,7 +517,7 @@ mod tests {
             .parse(
                 "${ ${ $} $}",
                 0,
-                &ParsingConfig {
+                &ParseConfig {
                     max_block_nesting: 1,
                 },
             )
