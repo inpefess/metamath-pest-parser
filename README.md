@@ -23,17 +23,16 @@ Metamath book. Notable differences are:
 * no dedicated rules for `variable`, `typecode`, `constant` or
   `filename` - they are all `math_symbol`
 
-## Other notable design choices
+Other notable design choices:
 
-This parser skips all comments. No special treatment is given for
-typesetting comments `$t` and additional information comments `$j`.
-
-Comments must be followed by whitespace; they cannot end directly at
-end-of-file (restriction allowed by Metamath language specification).
-
-Path references in file inclusion commands are treated as relative to
-the parser's process working directory (Metamath language
-specification explicitly leaves this unspecified).
+* this parser skips all comments. No special treatment is given for
+  typesetting comments `$t` and additional information comments `$j`
+* comments must be followed by whitespace; they cannot end directly
+  at end-of-file (restriction allowed by Metamath language
+  specification)
+* path references in file inclusion commands are treated as relative
+  to the parser's process working directory (Metamath language
+  specification explicitly leaves this unspecified).
 
 ## How does this crate compare to metamath-knife
 
@@ -48,6 +47,29 @@ two seconds) comes with a cost. If you need a Metamath parser as a
 part of another Rust project, reusing `metamath-knife`'s codebase
 would not be particularly straightforward. But you could give
 `metamath-pest-parser` a try.
+
+## How to use
+
+Call [`parse`](parser::parse) to parse a text string. Note that
+preprocessing is done separately, so all file inclusion commands (`$[
+filename $]`) are left as they are. Use
+[`preprocess`](parser::Database::preprocess) to resolve them. All
+identifiers are stored in an [`index`](parser::Database::identifiers)
+and referenced by the corresponding AST nodes.
+
+```
+# use anyhow::Result;
+# fn main () -> Result<()> {
+use metamath_pest_parser::ast::OutermostScopeStatement;
+use metamath_pest_parser::parser::parse;
+
+let database = parse("$c wff $.")?;
+if let OutermostScopeStatement::ConstantStatement(constants) =
+    &database.statements()[0].node {
+    assert_eq!(&*database.identifiers()[constants[0]], "wff");
+}
+# Ok(()) }
+```
 
 ## License
 
