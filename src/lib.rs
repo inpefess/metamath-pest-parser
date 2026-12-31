@@ -35,5 +35,5 @@
 
 pub mod ast;
 mod grammar;
+pub mod parse_error;
 pub mod parser;
-pub mod parsing_error;

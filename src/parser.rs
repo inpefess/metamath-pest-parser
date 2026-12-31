@@ -16,7 +16,7 @@
 
 use crate::ast::{OutermostScopeStatement, Proof, Spanned, Statement};
 use crate::grammar::{MetamathParser, Rule};
-use crate::parsing_error::ParsingError;
+use crate::parse_error::ParseError;
 use indexmap::IndexSet;
 use pest::Parser as _;
 use pest::iterators::Pair;
@@ -66,7 +66,7 @@ impl Database {
         &mut self,
         include_path: &Path,
         config: &ParsingConfig,
-    ) -> Result<Vec<Spanned<OutermostScopeStatement>>, ParsingError> {
+    ) -> Result<Vec<Spanned<OutermostScopeStatement>>, ParseError> {
         let database = Database {
             identifiers: take(&mut self.identifiers),
             included_files: take(&mut self.included_files),
@@ -99,7 +99,7 @@ impl Database {
 
     /// Replaces file inclusion commands `$[ filename $]` with the contents of
     /// the corresponding files.
-    fn include_files(&mut self, config: &ParsingConfig) -> Result<(), ParsingError> {
+    fn include_files(&mut self, config: &ParsingConfig) -> Result<(), ParseError> {
         let mut new_statements = vec![];
         let mut old_statements =
             <VecDeque<Spanned<OutermostScopeStatement>>>::from(take(&mut self.statements));
@@ -145,17 +145,17 @@ impl Database {
     ///
     /// # Errors
     ///
-    /// Returns a [`ParsingError::Syntax`] if `input` is not a syntactically
+    /// Returns a [`ParseError::Syntax`] if `input` is not a syntactically
     /// valid Metamath database.
     fn parse(
         &mut self,
         input: &str,
         file_id: usize,
         config: &ParsingConfig,
-    ) -> Result<(), ParsingError> {
+    ) -> Result<(), ParseError> {
         for pair in MetamathParser::parse(Rule::database, input)
             .map_err(|error| {
-                ParsingError::from_pest_error(&error, (*self.included_files[file_id]).to_path_buf())
+                ParseError::from_pest_error(&error, (*self.included_files[file_id]).to_path_buf())
             })?
             .flat_map(Pair::into_inner)
             .filter(|statement| statement.as_rule() != Rule::EOI)
@@ -186,14 +186,14 @@ impl Database {
     ///
     /// # Errors
     ///
-    /// Returns a [`ParsingError::Io`] if the file cannot be read, and a
-    /// [`ParsingError::Syntax`] if its content is not a syntactically valid
+    /// Returns a [`ParseError::Io`] if the file cannot be read, and a
+    /// [`ParseError::Syntax`] if its content is not a syntactically valid
     /// Metamath database.
-    fn parse_file(&mut self, path: &Path, config: &ParsingConfig) -> Result<(), ParsingError> {
+    fn parse_file(&mut self, path: &Path, config: &ParsingConfig) -> Result<(), ParseError> {
         if self.included_files.contains(path) {
             return Ok(());
         }
-        let input = fs::read_to_string(path).map_err(|source| ParsingError::Io {
+        let input = fs::read_to_string(path).map_err(|source| ParseError::Io {
             path: path.into(),
             source,
         })?;
@@ -247,7 +247,7 @@ impl Database {
         statement_pair: Pair<'_, Rule>,
         config: &ParsingConfig,
         file_id: usize,
-    ) -> Result<OutermostScopeStatement, ParsingError> {
+    ) -> Result<OutermostScopeStatement, ParseError> {
         match statement_pair.as_rule() {
             Rule::include_statement => Ok(OutermostScopeStatement::IncludeStatement(
                 self.get_or_create_identifier_index(
@@ -300,12 +300,12 @@ impl Database {
         block_nesting_depth: usize,
         config: &ParsingConfig,
         file_id: usize,
-    ) -> Result<Statement, ParsingError> {
+    ) -> Result<Statement, ParseError> {
         match pair.as_rule() {
             Rule::block => {
                 if block_nesting_depth >= config.max_block_nesting {
                     let (line, column) = pair.as_span().start_pos().line_col();
-                    return Err(ParsingError::Recursion {
+                    return Err(ParseError::Recursion {
                         message: format!(
                             "maximal block nesting depth of {} exceeded",
                             config.max_block_nesting
@@ -353,10 +353,10 @@ impl Database {
     ///
     /// # Errors
     ///
-    /// Returns a [`ParsingError::Io`] if a file cannot be read, and a
-    /// [`ParsingError::Syntax`] if its content is not a syntactically valid
+    /// Returns a [`ParseError::Io`] if a file cannot be read, and a
+    /// [`ParseError::Syntax`] if its content is not a syntactically valid
     /// Metamath database.
-    pub fn preprocess(&mut self) -> Result<(), ParsingError> {
+    pub fn preprocess(&mut self) -> Result<(), ParseError> {
         self.include_files(&ParsingConfig::default())?;
         Ok(())
     }
@@ -386,7 +386,7 @@ impl Default for Database {
 ///
 /// # Errors
 ///
-/// Returns a [`ParsingError::Syntax`] if `input` is not a syntactically
+/// Returns a [`ParseError::Syntax`] if `input` is not a syntactically
 /// valid Metamath database.
 ///
 /// # Examples
@@ -403,7 +403,7 @@ impl Default for Database {
 ///    OutermostScopeStatement::IncludeStatement(0)
 /// );
 /// ```
-pub fn parse(input: &str) -> Result<Database, ParsingError> {
+pub fn parse(input: &str) -> Result<Database, ParseError> {
     let mut database = Database::default();
     database.parse(input, 0, &ParsingConfig::default())?;
     Ok(database)
@@ -436,7 +436,7 @@ mod tests {
             .write_all(&"$c $.".to_owned().into_bytes())
             .unwrap();
         let error = database.preprocess().unwrap_err();
-        assert!(matches!(error, ParsingError::Syntax { .. }));
+        assert!(matches!(error, ParseError::Syntax { .. }));
     }
 
     #[test]
@@ -469,7 +469,7 @@ mod tests {
         let error = database
             .parse_file(nonexistent_path, &ParsingConfig::default())
             .unwrap_err();
-        assert!(matches!(&error, ParsingError::Io { .. }));
+        assert!(matches!(&error, ParseError::Io { .. }));
     }
 
     #[test]
@@ -477,7 +477,7 @@ mod tests {
         let error = parse("$c a").unwrap_err();
         assert!(matches!(
             &error,
-            ParsingError::Syntax {
+            ParseError::Syntax {
                 line: 1,
                 column: 1,
                 ..
@@ -521,7 +521,7 @@ mod tests {
                 },
             )
             .unwrap_err();
-        assert!(matches!(error, ParsingError::Recursion { .. }));
+        assert!(matches!(error, ParseError::Recursion { .. }));
         assert_eq!(
             error.to_string(),
             format!("{DEFAULT_DATABASE_FILENAME}:1:4: maximal block nesting depth of 1 exceeded")

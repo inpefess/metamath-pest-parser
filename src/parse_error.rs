@@ -22,7 +22,7 @@ use thiserror::Error;
 
 /// An error that occurred while parsing or preprocessing a Metamath database.
 #[derive(Error, Debug)]
-pub enum ParsingError {
+pub enum ParseError {
     /// A file could not be read.
     #[error("{path}: {source}")]
     Io {
@@ -58,15 +58,15 @@ pub enum ParsingError {
     },
 }
 
-impl ParsingError {
-    /// Constructs `ParsingError::Syntax` from `PestError`.
+impl ParseError {
+    /// Constructs `ParseError::Syntax` from `PestError`.
     #[must_use = "conversion constructor"]
-    pub fn from_pest_error(error: &PestError<Rule>, path: PathBuf) -> ParsingError {
+    pub fn from_pest_error(error: &PestError<Rule>, path: PathBuf) -> ParseError {
         let (line, column) = match &error.line_col {
             LineColLocation::Pos(position) => *position,
             LineColLocation::Span(start, _) => *start,
         };
-        ParsingError::Syntax {
+        ParseError::Syntax {
             path,
             message: error.to_string(),
             line,
@@ -90,10 +90,10 @@ mod tests {
             },
             span,
         );
-        let error = ParsingError::from_pest_error(&error, PathBuf::from("main.mm"));
+        let error = ParseError::from_pest_error(&error, PathBuf::from("main.mm"));
         assert!(matches!(
             &error,
-            ParsingError::Syntax {
+            ParseError::Syntax {
                 line: 1,
                 column: 1,
                 ..
