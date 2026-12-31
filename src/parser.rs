@@ -54,10 +54,13 @@ impl Database {
             included_files: take(&mut self.included_files),
             statements: vec![],
         };
-        included_database.parse_file(include_path, config)?;
+        let result = included_database.parse_file(include_path, config);
         self.identifiers = included_database.identifiers;
         self.included_files = included_database.included_files;
-        Ok(included_database.statements)
+        match result {
+            Ok(()) => Ok(included_database.statements),
+            Err(error) => Err(error),
+        }
     }
 
     /// Finds an existing `identifier` or adds a new one, returning its index.
