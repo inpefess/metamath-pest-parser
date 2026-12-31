@@ -393,16 +393,19 @@ impl Default for Database {
 /// # Examples
 ///
 /// ```
+/// # use anyhow::Result;
+/// # fn main () -> Result<()> {
 /// use metamath_pest_parser::ast::OutermostScopeStatement;
 /// use metamath_pest_parser::parser::parse;
 ///
-/// let database = parse("$[ filename $] $c constant $.").unwrap();
+/// let database = parse("$[ filename $] $c constant $.")?;
 /// assert_eq!(database.included_files().len(), 1);
 /// assert_eq!(&*database.included_files()[0].as_os_str(), "main.mm");
 /// assert_eq!(
 ///    database.statements()[0].node,
 ///    OutermostScopeStatement::IncludeStatement(0)
 /// );
+/// # Ok(()) }
 /// ```
 pub fn parse(input: &str) -> Result<Database, ParseError> {
     let mut database = Database::default();
