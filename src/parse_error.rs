@@ -32,18 +32,6 @@ pub enum ParseError {
         #[source]
         source: io::Error,
     },
-    /// Recursion depth limits reached.
-    #[error("{path}:{line}:{column}: {message}")]
-    Recursion {
-        /// A human-readable description of the error.
-        message: String,
-        /// The file in which the error occurred.
-        path: PathBuf,
-        /// The line and column at which the error occurred.
-        line: usize,
-        /// The line and column at which the error occurred.
-        column: usize,
-    },
     /// The input is not a syntactically valid Metamath database.
     #[error("{path}:{line}:{column}: {message}")]
     Syntax {
