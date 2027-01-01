@@ -196,6 +196,7 @@ impl Database {
 
     /// Parses a pair representing a labelled statement into the corresponding
     /// [`Statement`] variant.
+    #[allow(clippy::unreachable)]
     fn parse_labelled_statement(&mut self, statement: Pair<Rule>) -> Statement {
         let rule = statement.as_rule();
         let mut pairs = statement.into_inner();
@@ -252,6 +253,7 @@ impl Database {
     }
 
     /// Parses a pair representing the proof of a provable statement.
+    #[allow(clippy::unreachable)]
     fn parse_proof(&mut self, proof: Pair<Rule>) -> Proof {
         match proof.as_rule() {
             Rule::uncompressed_proof => Proof::UncompressedProof(
@@ -279,6 +281,7 @@ impl Database {
     }
 
     /// Parses a pair representing a statement into a [`Statement`].
+    #[allow(clippy::unreachable)]
     fn parse_statement(&mut self, pair: Pair<Rule>, file_id: usize) -> Statement {
         let mut unprocessed_items = Vec::from([ProcessingItem::PestPair(pair)]);
         let mut processed_items = Vec::new();
