@@ -1,4 +1,4 @@
-// Copyright 2026 Boris Shminke
+// Copyright 2026-2027 Boris Shminke
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -347,7 +347,9 @@ impl Database {
     /// [`ParseError::Syntax`] if its content is not a syntactically valid
     /// Metamath database.
     pub fn preprocess(&mut self) -> Result<(), ParseError> {
-        self.include_files()?;
+        let mut preprocessed_database = self.clone();
+        preprocessed_database.include_files()?;
+        *self = preprocessed_database;
         Ok(())
     }
 
