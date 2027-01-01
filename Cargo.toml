@@ -1,6 +1,6 @@
 [package]
 name = "metamath-pest-parser"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2024"
 rust-version = "1.100.1"
 description = "A parser for the Metamath language, implemented using pest"
@@ -50,6 +50,7 @@ expect_used = "deny"
 doc_paragraphs_missing_punctuation = "deny"
 doc_include_without_cfg = "deny"
 shadow_unrelated = "deny"
+unreachable = "deny"
 
 [lints.rustdoc]
 private_doc_tests = "deny"
