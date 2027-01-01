@@ -347,7 +347,9 @@ impl Database {
     /// [`ParseError::Syntax`] if its content is not a syntactically valid
     /// Metamath database.
     pub fn preprocess(&mut self) -> Result<(), ParseError> {
-        self.include_files()?;
+        let mut preprocessed_database = self.clone();
+        preprocessed_database.include_files()?;
+        *self = preprocessed_database;
         Ok(())
     }
 
