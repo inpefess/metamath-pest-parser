@@ -48,8 +48,7 @@ pub enum ParseError {
 
 impl ParseError {
     /// Constructs `ParseError::Syntax` from `PestError`.
-    #[must_use = "conversion constructor"]
-    pub fn from_pest_error(error: &PestError<Rule>, path: PathBuf) -> ParseError {
+    pub(crate) fn from_pest_error(error: &PestError<Rule>, path: PathBuf) -> ParseError {
         let (line, column) = match &error.line_col {
             LineColLocation::Pos(position) => *position,
             LineColLocation::Span(start, _) => *start,
