@@ -23,6 +23,7 @@ use pest::iterators::Pair;
 use std::collections::VecDeque;
 use std::fs;
 use std::mem::take;
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -44,20 +45,17 @@ pub struct Database {
     statements: Vec<Spanned<OutermostScopeStatement>>,
 }
 
-/// Configurable parsing parameters.
-#[derive(Clone, Eq, PartialEq, Ord, PartialOrd, Hash, Debug)]
-struct ParseConfig {
-    /// Maximum nesting depth of `${ ... $}` blocks blocks allowed during
-    /// parsing.
-    max_block_nesting: usize,
-}
-
-impl Default for ParseConfig {
-    fn default() -> Self {
-        ParseConfig {
-            max_block_nesting: 1000,
-        }
-    }
+/// Items for iteratively processing nesting blocks.
+enum ProcessingItem<'i> {
+    /// Signal to take `child_count` next items and create a block from them.
+    EndBlockSignal {
+        /// Block statement span in the source code.
+        span: Range<usize>,
+        /// Number of child statements in the block.
+        child_count: usize,
+    },
+    /// Normal pest pair.
+    PestPair(Pair<'i, Rule>),
 }
 
 impl Database {
@@ -66,7 +64,6 @@ impl Database {
     fn get_included_statements(
         &mut self,
         include_path: &Path,
-        config: &ParseConfig,
     ) -> Result<Vec<Spanned<OutermostScopeStatement>>, ParseError> {
         let database = Database {
             identifiers: take(&mut self.identifiers),
@@ -74,7 +71,7 @@ impl Database {
             statements: vec![],
         };
         let mut included_database = database;
-        let result = included_database.parse_file(include_path, config);
+        let result = included_database.parse_file(include_path);
         self.identifiers = included_database.identifiers;
         self.included_files = included_database.included_files;
         match result {
@@ -100,7 +97,7 @@ impl Database {
 
     /// Replaces file inclusion commands `$[ filename $]` with the contents of
     /// the corresponding files.
-    fn include_files(&mut self, config: &ParseConfig) -> Result<(), ParseError> {
+    fn include_files(&mut self) -> Result<(), ParseError> {
         let mut new_statements = vec![];
         let mut old_statements =
             <VecDeque<Spanned<OutermostScopeStatement>>>::from(take(&mut self.statements));
@@ -110,10 +107,8 @@ impl Database {
                 ..
             } = statement
             {
-                let included_statements = self.get_included_statements(
-                    &PathBuf::from(&*self.identifiers[filename]),
-                    config,
-                )?;
+                let included_statements =
+                    self.get_included_statements(&PathBuf::from(&*self.identifiers[filename]))?;
                 for included_statement in included_statements.into_iter().rev() {
                     old_statements.push_front(included_statement);
                 }
@@ -148,12 +143,7 @@ impl Database {
     ///
     /// Returns a [`ParseError::Syntax`] if `input` is not a syntactically
     /// valid Metamath database.
-    fn parse(
-        &mut self,
-        input: &str,
-        file_id: usize,
-        config: &ParseConfig,
-    ) -> Result<(), ParseError> {
+    fn parse(&mut self, input: &str, file_id: usize) -> Result<(), ParseError> {
         for pair in MetamathParser::parse(Rule::database, input)
             .map_err(|error| {
                 ParseError::from_pest_error(&error, (*self.included_files[file_id]).to_path_buf())
@@ -162,7 +152,7 @@ impl Database {
             .filter(|statement| statement.as_rule() != Rule::EOI)
         {
             let span = pair.as_span();
-            let node = self.parse_outermost_statement(pair, config, file_id)?;
+            let node = self.parse_outermost_statement(pair, file_id);
             self.statements.push(Spanned {
                 file_id,
                 node,
@@ -190,7 +180,7 @@ impl Database {
     /// Returns a [`ParseError::Io`] if the file cannot be read, and a
     /// [`ParseError::Syntax`] if its content is not a syntactically valid
     /// Metamath database.
-    fn parse_file(&mut self, path: &Path, config: &ParseConfig) -> Result<(), ParseError> {
+    fn parse_file(&mut self, path: &Path) -> Result<(), ParseError> {
         if self.included_files.contains(path) {
             return Ok(());
         }
@@ -200,7 +190,7 @@ impl Database {
         })?;
         self.included_files.insert(path.into());
         let new_file_id = self.included_files.len() - 1;
-        self.parse(&input, new_file_id, config)?;
+        self.parse(&input, new_file_id)?;
         Ok(())
     }
 
@@ -246,24 +236,18 @@ impl Database {
     fn parse_outermost_statement(
         &mut self,
         statement_pair: Pair<'_, Rule>,
-        config: &ParseConfig,
         file_id: usize,
-    ) -> Result<OutermostScopeStatement, ParseError> {
+    ) -> OutermostScopeStatement {
         match statement_pair.as_rule() {
-            Rule::include_statement => Ok(OutermostScopeStatement::IncludeStatement(
-                self.get_or_create_identifier_index(
+            Rule::include_statement => {
+                OutermostScopeStatement::IncludeStatement(self.get_or_create_identifier_index(
                     statement_pair.into_inner().next().unwrap().as_str(),
-                ),
-            )),
-            Rule::constant_statement => Ok(OutermostScopeStatement::ConstantStatement(
-                self.parse_expression(statement_pair),
-            )),
-            _ => Ok(OutermostScopeStatement::Statement(self.parse_statement(
-                statement_pair,
-                0,
-                config,
-                file_id,
-            )?)),
+                ))
+            }
+            Rule::constant_statement => {
+                OutermostScopeStatement::ConstantStatement(self.parse_expression(statement_pair))
+            }
+            _ => OutermostScopeStatement::Statement(self.parse_statement(statement_pair, file_id)),
         }
     }
 
@@ -295,52 +279,57 @@ impl Database {
     }
 
     /// Parses a pair representing a statement into a [`Statement`].
-    fn parse_statement(
-        &mut self,
-        pair: Pair<Rule>,
-        block_nesting_depth: usize,
-        config: &ParseConfig,
-        file_id: usize,
-    ) -> Result<Statement, ParseError> {
-        match pair.as_rule() {
-            Rule::block => {
-                if block_nesting_depth >= config.max_block_nesting {
-                    let (line, column) = pair.as_span().start_pos().line_col();
-                    return Err(ParseError::Recursion {
-                        message: format!(
-                            "maximal block nesting depth of {} exceeded",
-                            config.max_block_nesting
-                        ),
-                        path: PathBuf::from(&*self.included_files[file_id]),
-                        line,
-                        column,
-                    });
+    fn parse_statement(&mut self, pair: Pair<Rule>, file_id: usize) -> Statement {
+        let mut unprocessed_items = Vec::from([ProcessingItem::PestPair(pair)]);
+        let mut processed_items = Vec::new();
+        while let Some(item) = unprocessed_items.pop() {
+            match item {
+                ProcessingItem::PestPair(pest_pair) => {
+                    let rule = pest_pair.as_rule();
+                    let span = pest_pair.as_span();
+                    let byte_range = span.start()..span.end();
+                    if rule == Rule::block {
+                        let children: Vec<_> = pest_pair.into_inner().collect();
+                        unprocessed_items.push(ProcessingItem::EndBlockSignal {
+                            span: byte_range,
+                            child_count: children.len(),
+                        });
+                        for child in children.into_iter().rev() {
+                            unprocessed_items.push(ProcessingItem::PestPair(child));
+                        }
+                    } else {
+                        let node = match rule {
+                            Rule::variable_statement => {
+                                Statement::VariableStatement(self.parse_expression(pest_pair))
+                            }
+                            Rule::disjoint_statement => {
+                                Statement::DisjointStatement(self.parse_expression(pest_pair))
+                            }
+                            Rule::floating_statement
+                            | Rule::essential_statement
+                            | Rule::axiom_statement
+                            | Rule::provable_statement => self.parse_labelled_statement(pest_pair),
+                            _ => unreachable!("unexpected statement rule {rule:?}"),
+                        };
+                        processed_items.push(Spanned {
+                            file_id,
+                            node,
+                            span: byte_range,
+                        });
+                    }
                 }
-                let mut statements = Vec::new();
-                for inner in pair.into_inner() {
-                    let span = inner.as_span();
-                    let node =
-                        self.parse_statement(inner, block_nesting_depth + 1, config, file_id)?;
-                    statements.push(Spanned {
+                ProcessingItem::EndBlockSignal { span, child_count } => {
+                    let block_children =
+                        processed_items.split_off(processed_items.len() - child_count);
+                    processed_items.push(Spanned {
                         file_id,
-                        node,
-                        span: span.start()..span.end(),
+                        node: Statement::BlockStatement(block_children),
+                        span,
                     });
                 }
-                Ok(Statement::BlockStatement(statements))
             }
-            Rule::variable_statement => {
-                Ok(Statement::VariableStatement(self.parse_expression(pair)))
-            }
-            Rule::disjoint_statement => {
-                Ok(Statement::DisjointStatement(self.parse_expression(pair)))
-            }
-            Rule::floating_statement
-            | Rule::essential_statement
-            | Rule::axiom_statement
-            | Rule::provable_statement => Ok(self.parse_labelled_statement(pair)),
-            _ => unreachable!("unexpected statement rule {:?}", pair.as_rule()),
         }
+        processed_items.pop().unwrap().node
     }
 
     /// Replaces file inclusion commands `$[ filename $]` with the contents of
@@ -358,7 +347,7 @@ impl Database {
     /// [`ParseError::Syntax`] if its content is not a syntactically valid
     /// Metamath database.
     pub fn preprocess(&mut self) -> Result<(), ParseError> {
-        self.include_files(&ParseConfig::default())?;
+        self.include_files()?;
         Ok(())
     }
 
@@ -409,7 +398,7 @@ impl Default for Database {
 /// ```
 pub fn parse(input: &str) -> Result<Database, ParseError> {
     let mut database = Database::default();
-    database.parse(input, 0, &ParseConfig::default())?;
+    database.parse(input, 0)?;
     Ok(database)
 }
 
@@ -454,9 +443,7 @@ mod tests {
     #[should_panic(expected = "unexpected statement rule")]
     fn statement_guard_fires() {
         let mut database = Database::default();
-        database
-            .parse_statement(constant_statement_pair(), 0, &ParseConfig::default(), 0)
-            .unwrap_err();
+        database.parse_statement(constant_statement_pair(), 0);
     }
 
     #[test]
@@ -470,9 +457,7 @@ mod tests {
     fn parse_io_error() {
         let mut database = Database::default();
         let nonexistent_path = Path::new("this-file-does-not-exist");
-        let error = database
-            .parse_file(nonexistent_path, &ParseConfig::default())
-            .unwrap_err();
+        let error = database.parse_file(nonexistent_path).unwrap_err();
         assert!(matches!(&error, ParseError::Io { .. }));
     }
 
@@ -511,24 +496,5 @@ mod tests {
             ])
         );
         assert_eq!(database.included_files().len(), 2);
-    }
-
-    #[test]
-    fn too_deeply_nested_blocks() {
-        let mut database = Database::default();
-        let error = database
-            .parse(
-                "${ ${ $} $}",
-                0,
-                &ParseConfig {
-                    max_block_nesting: 1,
-                },
-            )
-            .unwrap_err();
-        assert!(matches!(error, ParseError::Recursion { .. }));
-        assert_eq!(
-            error.to_string(),
-            format!("{DEFAULT_DATABASE_FILENAME}:1:4: maximal block nesting depth of 1 exceeded")
-        );
     }
 }

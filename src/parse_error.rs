@@ -32,18 +32,6 @@ pub enum ParseError {
         #[source]
         source: io::Error,
     },
-    /// Recursion depth limits reached.
-    #[error("{path}:{line}:{column}: {message}")]
-    Recursion {
-        /// A human-readable description of the error.
-        message: String,
-        /// The file in which the error occurred.
-        path: PathBuf,
-        /// The line and column at which the error occurred.
-        line: usize,
-        /// The line and column at which the error occurred.
-        column: usize,
-    },
     /// The input is not a syntactically valid Metamath database.
     #[error("{path}:{line}:{column}: {message}")]
     Syntax {
@@ -60,8 +48,7 @@ pub enum ParseError {
 
 impl ParseError {
     /// Constructs `ParseError::Syntax` from `PestError`.
-    #[must_use = "conversion constructor"]
-    pub fn from_pest_error(error: &PestError<Rule>, path: PathBuf) -> ParseError {
+    pub(crate) fn from_pest_error(error: &PestError<Rule>, path: PathBuf) -> ParseError {
         let (line, column) = match &error.line_col {
             LineColLocation::Pos(position) => *position,
             LineColLocation::Span(start, _) => *start,
