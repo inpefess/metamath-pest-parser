@@ -284,12 +284,12 @@ impl Database {
         let mut processed_items = Vec::new();
         while let Some(item) = unprocessed_items.pop() {
             match item {
-                ProcessingItem::PestPair(pair) => {
-                    let rule = pair.as_rule();
-                    let span = pair.as_span();
+                ProcessingItem::PestPair(pest_pair) => {
+                    let rule = pest_pair.as_rule();
+                    let span = pest_pair.as_span();
                     let byte_range = span.start()..span.end();
                     if rule == Rule::block {
-                        let children: Vec<_> = pair.into_inner().collect();
+                        let children: Vec<_> = pest_pair.into_inner().collect();
                         unprocessed_items.push(ProcessingItem::EndBlockSignal {
                             span: byte_range,
                             child_count: children.len(),
@@ -300,15 +300,15 @@ impl Database {
                     } else {
                         let node = match rule {
                             Rule::variable_statement => {
-                                Statement::VariableStatement(self.parse_expression(pair))
+                                Statement::VariableStatement(self.parse_expression(pest_pair))
                             }
                             Rule::disjoint_statement => {
-                                Statement::DisjointStatement(self.parse_expression(pair))
+                                Statement::DisjointStatement(self.parse_expression(pest_pair))
                             }
                             Rule::floating_statement
                             | Rule::essential_statement
                             | Rule::axiom_statement
-                            | Rule::provable_statement => self.parse_labelled_statement(pair),
+                            | Rule::provable_statement => self.parse_labelled_statement(pest_pair),
                             _ => unreachable!("unexpected statement rule {rule:?}"),
                         };
                         processed_items.push(Spanned {
