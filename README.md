@@ -22,6 +22,8 @@ Metamath book. Notable differences are:
   token, not a discardable terminal symbol
 * no dedicated rules for `variable`, `typecode`, `constant` or
   `filename` - they are all `math_symbol`
+* comments cannot include `$(` (mentioned in the book, but not in the
+  EBNF)
 
 Other notable design choices:
 
